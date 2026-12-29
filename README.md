@@ -25,12 +25,17 @@ Acesse:
 
 ---
 
-## 🔑 Credenciais Padrão de Acesso
+## 🔑 Primeiro Acesso
 
-| Perfil | Usuário | Senha | Acesso e Visibilidade |
-| :--- | :--- | :--- | :--- |
-| **Gerente** | `admin` | `admin` | Painel gerencial completo, barra lateral, cadastro e reajuste de preços de produtos, histórico de preços, relatórios e acesso ao Caixa. |
-| **Operador de Caixa** | `caixa` | `123` | Direcionado imediatamente à **Frente de Caixa (PDV)**, em tela cheia e com **barra lateral gerencial 100% oculta**. |
+No primeiro uso é criado o gerente `admin`. A senha é a de `ADMIN_SENHA_INICIAL` no `.env`; se estiver vazia, uma senha aleatória aparece uma única vez no log:
+
+```bash
+docker compose logs backend
+```
+
+Operadores de caixa são cadastrados pelo gerente na tela de Usuários (ou defina `OPERADOR_SENHA_INICIAL` no `.env` para criar o usuário `caixa`).
+
+Instalações antigas que ainda usam `admin/admin` ou `caixa/123` devem trocar essas senhas; o backend registra um aviso no log enquanto elas existirem.
 
 ---
 
@@ -103,10 +108,11 @@ Acesse:
 
 ## 🧪 Testes Automatizados
 
-O backend conta com **44 testes automatizados** cobrindo todas as regras de negócio, autenticação, vendas, estoque, fiado, promoções, estornos, pesagens, fechamento de caixa e blindagem contra erros:
+Os testes precisam de um banco **vazio e separado** (nunca o banco da loja):
 
 ```bash
-docker compose exec -T backend pytest
+docker compose exec -T db createdb -U hortifruti hortifruti_test
+docker compose exec -T backend sh -c 'export DATABASE_URL="${DATABASE_URL}_test"; alembic upgrade head && pytest'
 ```
 
 ---

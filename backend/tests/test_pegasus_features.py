@@ -7,7 +7,7 @@ def obter_token_admin(client):
     return res.json()["access_token"]
 
 
-def test_fluxo_clientes_e_fiados(client):
+def test_fluxo_clientes_e_fiados(client, item, caixa_aberto):
     token = obter_token_admin(client)
     headers = {"Authorization": f"Bearer {token}"}
 
@@ -31,13 +31,7 @@ def test_fluxo_clientes_e_fiados(client):
         "desconto": "0.00",
         "cliente_id": cliente["id"],
         "itens": [
-            {
-                "codigo_interno": "BAN01",
-                "nome": "Banana Nanica",
-                "unidade_venda": "KG",
-                "quantidade_ou_peso": "2.000",
-                "preco_unitario": "15.00",
-            }
+            item("BAN01", "15.00", "2.000", "KG")
         ],
     }
     res_venda = client.post("/api/vendas", json=venda_dados, headers=headers)
@@ -56,13 +50,7 @@ def test_fluxo_clientes_e_fiados(client):
         "desconto": "0.00",
         "cliente_id": cliente["id"],
         "itens": [
-            {
-                "codigo_interno": "PROD_CARO",
-                "nome": "Cesta Especial",
-                "unidade_venda": "UN",
-                "quantidade_ou_peso": "1.000",
-                "preco_unitario": "250.00",
-            }
+            item("PROD_CARO", "250.00", "1.000", "UN")
         ],
     }
     res_excesso = client.post("/api/vendas", json=venda_excesso, headers=headers)
@@ -88,7 +76,7 @@ def test_fluxo_clientes_e_fiados(client):
     assert len(extrato) >= 2
 
 
-def test_cancelamento_de_venda_com_estorno(client):
+def test_cancelamento_de_venda_com_estorno(client, item):
     token = obter_token_admin(client)
     headers = {"Authorization": f"Bearer {token}"}
 
@@ -98,13 +86,7 @@ def test_cancelamento_de_venda_com_estorno(client):
         "valor_pago": "50.00",
         "desconto": "0.00",
         "itens": [
-            {
-                "codigo_interno": "ITEM_CANC",
-                "nome": "Produto para Cancelar",
-                "unidade_venda": "UN",
-                "quantidade_ou_peso": "1.000",
-                "preco_unitario": "40.00",
-            }
+            item("ITEM_CANC", "40.00", "1.000", "UN")
         ],
     }
     venda = client.post("/api/vendas", json=venda_dados, headers=headers).json()

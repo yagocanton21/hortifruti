@@ -29,14 +29,14 @@ class TokenResponse(BaseModel):
 class UsuarioCreate(BaseModel):
     nome: str = Field(min_length=2, max_length=100)
     username: str = Field(min_length=3, max_length=50)
-    senha: str = Field(min_length=3)
+    senha: str = Field(min_length=6)
     perfil: PerfilUsuario = PerfilUsuario.OPERADOR
     ativo: bool = True
 
 
 class UsuarioUpdate(BaseModel):
     nome: str | None = Field(default=None, min_length=2, max_length=100)
-    senha: str | None = Field(default=None, min_length=3)
+    senha: str | None = Field(default=None, min_length=6)
     perfil: PerfilUsuario | None = None
     ativo: bool | None = None
 

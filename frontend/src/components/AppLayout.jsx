@@ -8,6 +8,7 @@ const gruposGerente = [
     itens: [
       { nome: 'Frente de Caixa', icone: '🛒', caminho: '/caixa' },
       { nome: 'Produtos', icone: '📦', caminho: '/produtos' },
+      { nome: 'Preços do Dia', icone: '💲', caminho: '/precos' },
       { nome: 'Promoções & Ofertas', icone: '🏷️', caminho: '/promocoes' },
       { nome: 'Clientes & Fiado', icone: '📖', caminho: '/clientes' },
       { nome: 'Pesagem Avulsa', icone: '⚖️', caminho: '/pesagem' },
@@ -25,7 +26,7 @@ const gruposGerente = [
     titulo: 'Sistema',
     itens: [
       { nome: 'Backups', icone: '💾' },
-      { nome: 'Configurações', icone: '⚙️' },
+      { nome: 'Configurações', icone: '⚙️', caminho: '/configuracoes' },
     ],
   },
 ]

@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.models.historico_preco import HistoricoPreco
 from app.models.produto import Produto, UnidadeVenda
-from app.schemas.produto import ProdutoCreate, ProdutoPatch, ProdutoUpdate
+from app.schemas.produto import PrecosEmLote, ProdutoCreate, ProdutoPatch, ProdutoUpdate
 
 
 def criar_produto(db: Session, dados: ProdutoCreate) -> Produto:
@@ -104,3 +104,24 @@ def listar_historico_precos(
         .limit(tamanho)
     )
     return list(db.scalars(consulta).all()), total
+
+
+def alterar_precos_em_lote(db: Session, dados: PrecosEmLote) -> int:
+    """Altera todos os preços de uma vez: se um falhar, nenhum muda."""
+    alterados = 0
+    # Ordem fixa de bloqueio para duas gravações simultâneas não travarem entre si.
+    for item in sorted(dados.itens, key=lambda i: i.produto_id):
+        produto = db.get(Produto, item.produto_id, with_for_update=True)
+        if not produto:
+            raise ValueError("Um dos produtos não existe mais. Recarregue a lista.")
+        if produto.preco_atual != item.preco_anterior:
+            raise ValueError(
+                f"O preço de {produto.nome} foi alterado por outra pessoa. Recarregue a lista."
+            )
+        if produto.preco_atual == item.preco_novo:
+            continue
+        produto.preco_atual = item.preco_novo
+        db.add(HistoricoPreco(produto=produto, preco=item.preco_novo))
+        alterados += 1
+    db.commit()
+    return alterados

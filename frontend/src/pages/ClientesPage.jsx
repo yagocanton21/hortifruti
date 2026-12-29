@@ -56,11 +56,11 @@ export default function ClientesPage() {
     carregarLista()
   }
 
-  async function handleConfirmarRecebimento(clienteId, valor, observacao) {
-    const res = await receberPagamentoFiado(clienteId, valor, observacao)
+  async function handleConfirmarRecebimento(clienteId, valor, observacao, formaPagamento) {
+    const res = await receberPagamentoFiado(clienteId, valor, observacao, formaPagamento)
     setMensagemSucesso(
       `Pagamento de ${moeda.format(valor)} registrado com sucesso! Novo saldo devedor: ${moeda.format(
-        res.novo_saldo_devedor
+        res.saldo_posterior
       )}`
     )
     carregarLista()

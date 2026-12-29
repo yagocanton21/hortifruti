@@ -18,8 +18,9 @@ def registrar_movimentacao(
     db: Session,
     dados: MovimentacaoEstoqueCreate,
     usuario_id: Optional[int] = None,
+    confirmar: bool = True,
 ) -> MovimentacaoEstoque:
-    produto = db.get(Produto, dados.produto_id)
+    produto = db.get(Produto, dados.produto_id, with_for_update=True)
     if not produto:
         raise ValueError("Produto não encontrado.")
 
@@ -51,6 +52,9 @@ def registrar_movimentacao(
     )
 
     db.add(movimentacao)
+    if not confirmar:
+        db.flush()
+        return movimentacao
     db.commit()
     db.refresh(movimentacao)
     return movimentacao
@@ -75,7 +79,7 @@ def registrar_baixa_venda(
         quantidade=quantidade_ou_peso,
         motivo=f"Baixa automática PDV - Venda #{codigo_venda}" if codigo_venda else "Venda PDV",
     )
-    return registrar_movimentacao(db, dados, usuario_id)
+    return registrar_movimentacao(db, dados, usuario_id, confirmar=False)
 
 
 def registrar_estorno_venda(
@@ -97,7 +101,7 @@ def registrar_estorno_venda(
         quantidade=quantidade_ou_peso,
         motivo=f"Estorno de venda #{codigo_venda}" if codigo_venda else "Estorno de venda",
     )
-    return registrar_movimentacao(db, dados, usuario_id)
+    return registrar_movimentacao(db, dados, usuario_id, confirmar=False)
 
 
 def listar_estoque(

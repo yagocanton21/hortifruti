@@ -97,9 +97,10 @@ export default function UsuarioModal({ usuario, onClose, onSave }) {
               <input
                 type="password"
                 required={!isEditing}
+                minLength={6}
                 value={senha}
                 onChange={(e) => setSenha(e.target.value)}
-                placeholder={isEditing ? '••••••••' : 'Digite uma senha segura'}
+                placeholder={isEditing ? '••••••••' : 'Mínimo de 6 caracteres'}
                 style={{ width: '100%', padding: '0.5rem', borderRadius: '6px', border: '1px solid #cbd5e1' }}
               />
             </div>

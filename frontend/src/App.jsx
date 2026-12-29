@@ -14,6 +14,8 @@ import UsuariosPage from './pages/UsuariosPage.jsx'
 import ClientesPage from './pages/ClientesPage.jsx'
 import PromocoesPage from './pages/PromocoesPage.jsx'
 import EstoquePage from './pages/EstoquePage.jsx'
+import PrecosPage from './pages/PrecosPage.jsx'
+import ConfiguracoesPage from './pages/ConfiguracoesPage.jsx'
 
 function ProtectedRoute({ children, gerenteOnly = false }) {
   const { isAuthenticated, isGerente, carregando } = useAuth()
@@ -85,6 +87,8 @@ function AppRoutes() {
         <Route path="/estoque" element={<EstoquePage />} />
         <Route path="/usuarios" element={<UsuariosPage />} />
         <Route path="/pesagem" element={<PesagemPage />} />
+        <Route path="/precos" element={<PrecosPage />} />
+        <Route path="/configuracoes" element={<ConfiguracoesPage />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />

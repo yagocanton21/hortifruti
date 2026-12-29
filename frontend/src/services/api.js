@@ -47,7 +47,13 @@ async function request(path, options = {}) {
 
   if (!response.ok) {
     const data = await response.json().catch(() => null)
-    throw new Error(data?.detail ?? 'Não foi possível concluir a operação.')
+    let detalhe = data?.detail
+    if (Array.isArray(detalhe)) {
+      detalhe = detalhe.map((d) => `${d.loc?.at(-1)}: ${d.msg}`).join('; ')
+    }
+    const erro = new Error(detalhe ?? 'Não foi possível concluir a operação.')
+    erro.status = response.status
+    throw erro
   }
 
   return response.json()
@@ -125,19 +131,44 @@ export function alterarProduto(id, alteracoes) {
   })
 }
 
+export function alterarPrecosEmLote(itens) {
+  return request('/produtos/precos-em-lote', { method: 'POST', body: JSON.stringify({ itens }) })
+}
+
 // Pesagem
-export function calcularPesagem(produtoId, pesoKg) {
+export function calcularPesagem(dados) {
   return request('/pesagens/calcular', {
     method: 'POST',
-    body: JSON.stringify({ produto_id: produtoId, peso_kg: pesoKg }),
+    body: JSON.stringify(dados),
   })
 }
 
-export function registrarPesagem(produtoId, pesoKg) {
+export function registrarPesagem(dados) {
   return request('/pesagens', {
     method: 'POST',
-    body: JSON.stringify({ produto_id: produtoId, peso_kg: pesoKg }),
+    body: JSON.stringify(dados),
   })
+}
+
+// Etiquetas: dados da loja e embalagens
+export function obterLoja() {
+  return request('/loja')
+}
+
+export function salvarLoja(dados) {
+  return request('/loja', { method: 'PUT', body: JSON.stringify(dados) })
+}
+
+export function listarEmbalagens() {
+  return request('/embalagens')
+}
+
+export function criarEmbalagem(dados) {
+  return request('/embalagens', { method: 'POST', body: JSON.stringify(dados) })
+}
+
+export function excluirEmbalagem(id) {
+  return request(`/embalagens/${id}`, { method: 'DELETE' })
 }
 
 // Vendas / Frente de Caixa
@@ -236,10 +267,10 @@ export function obterExtratoCliente(id) {
   return request(`/clientes/${id}/extrato`)
 }
 
-export function receberPagamentoFiado(clienteId, valor, observacao = '') {
+export function receberPagamentoFiado(clienteId, valor, observacao = '', formaPagamento = 'DINHEIRO') {
   return request(`/clientes/${clienteId}/pagamento`, {
     method: 'POST',
-    body: JSON.stringify({ valor, observacao }),
+    body: JSON.stringify({ valor, observacao, forma_pagamento: formaPagamento }),
   })
 }
 

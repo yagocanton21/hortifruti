@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.database.database import get_db
 from app.models.usuario import Usuario
-from app.routes.auth import obter_usuario_logado
+from app.routes.auth import exigir_gerente, obter_usuario_logado
 from app.schemas.caixa import (
     AberturaCaixaCreate,
     FechamentoCaixaCreate,
@@ -16,7 +16,11 @@ from app.schemas.caixa import (
 )
 from app.services import caixa_service
 
-router = APIRouter(prefix="/api/caixa", tags=["caixa"])
+router = APIRouter(
+    prefix="/api/caixa",
+    tags=["caixa"],
+    dependencies=[Depends(obter_usuario_logado)],
+)
 DbSession = Annotated[Session, Depends(get_db)]
 UsuarioAtual = Annotated[Usuario, Depends(obter_usuario_logado)]
 
@@ -75,7 +79,11 @@ def fechar_caixa(
         ) from error
 
 
-@router.get("/relatorio/{turno_id}", response_model=TurnoCaixaResponse)
+@router.get(
+    "/relatorio/{turno_id}",
+    response_model=TurnoCaixaResponse,
+    dependencies=[Depends(exigir_gerente)],
+)
 def relatorio_turno(turno_id: int, db: DbSession) -> TurnoCaixaResponse:
     turno = caixa_service.buscar_turno_por_id(db, turno_id)
     if not turno:

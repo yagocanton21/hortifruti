@@ -22,12 +22,6 @@ export default function CaixaHeader({
         <strong>{moeda.format(saldoGaveta || 0)}</strong>
       </div>
 
-      <div className="pos-shortcuts-bar">
-        <span className="shortcut-badge"><strong>F3</strong> Consultar</span>
-        <span className="shortcut-badge"><strong>F10</strong> Finalizar</span>
-        <span className="shortcut-badge"><strong>ESC</strong> Cancelar</span>
-      </div>
-
       <div className="pos-header-actions">
         <button
           type="button"

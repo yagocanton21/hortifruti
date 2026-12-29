@@ -6,8 +6,10 @@ from sqlalchemy.orm import Session
 
 from app.database.database import get_db
 from app.models.produto import Produto, UnidadeVenda
+from app.routes.auth import exigir_gerente, obter_usuario_logado
 from app.schemas.produto import (
     HistoricoPrecosPage,
+    PrecosEmLote,
     ProdutoCreate,
     ProdutoPatch,
     ProdutoResponse,
@@ -16,7 +18,12 @@ from app.schemas.produto import (
 )
 from app.services import produto_service
 
-router = APIRouter(prefix="/api/produtos", tags=["produtos"])
+router = APIRouter(
+    prefix="/api/produtos",
+    tags=["produtos"],
+    dependencies=[Depends(obter_usuario_logado)],
+)
+SOMENTE_GERENTE = [Depends(exigir_gerente)]
 DbSession = Annotated[Session, Depends(get_db)]
 
 
@@ -41,9 +48,23 @@ def salvar_ou_conflito(operacao, db: Session) -> Produto:
         ) from error
 
 
-@router.post("", response_model=ProdutoResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=ProdutoResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=SOMENTE_GERENTE,
+)
 def criar_produto(dados: ProdutoCreate, db: DbSession) -> ProdutoResponse:
     return salvar_ou_conflito(lambda: produto_service.criar_produto(db, dados), db)
+
+
+@router.post("/precos-em-lote", dependencies=SOMENTE_GERENTE)
+def alterar_precos_em_lote(dados: PrecosEmLote, db: DbSession) -> dict[str, int]:
+    try:
+        return {"alterados": produto_service.alterar_precos_em_lote(db, dados)}
+    except ValueError as error:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
 
 
 @router.get("", response_model=ProdutosPage | list[ProdutoResponse])
@@ -83,6 +104,7 @@ def buscar_produto(produto_id: int, db: DbSession) -> ProdutoResponse:
 @router.get(
     "/{produto_id}/historico-precos",
     response_model=HistoricoPrecosPage,
+    dependencies=SOMENTE_GERENTE,
 )
 def listar_historico_precos(
     produto_id: int,
@@ -107,7 +129,7 @@ def listar_historico_precos(
     )
 
 
-@router.put("/{produto_id}", response_model=ProdutoResponse)
+@router.put("/{produto_id}", response_model=ProdutoResponse, dependencies=SOMENTE_GERENTE)
 def substituir_produto(
     produto_id: int,
     dados: ProdutoUpdate,
@@ -120,7 +142,7 @@ def substituir_produto(
     )
 
 
-@router.patch("/{produto_id}", response_model=ProdutoResponse)
+@router.patch("/{produto_id}", response_model=ProdutoResponse, dependencies=SOMENTE_GERENTE)
 def alterar_produto(
     produto_id: int,
     dados: ProdutoPatch,

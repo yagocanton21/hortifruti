@@ -36,3 +36,5 @@ backups/
 *.sql
 *.dump
 
+# Segredo gerado por instalação
+.jwt_secret

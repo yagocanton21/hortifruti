@@ -3,20 +3,22 @@ import { moeda } from '../../utils/formatters.js'
 
 export default function PagamentoModal({
   subtotal,
-  total,
+  total: totalSemDesconto,
   clientesFiado,
   onClose,
   onConfirmarVenda,
 }) {
   const [formaPagamento, setFormaPagamento] = useState('DINHEIRO')
-  const [valorPago, setValorPago] = useState(total.toFixed(2))
+  const [valorDigitado, setValorPago] = useState(null) // null = acompanha o total
   const [desconto, setDesconto] = useState('0.00')
   const [clienteSelecionadoId, setClienteSelecionadoId] = useState('')
   const [erro, setErro] = useState('')
   const [salvando, setSalvando] = useState(false)
   const inputValorPagoRef = useRef(null)
 
-  const descontoNum = Number(desconto) || 0
+  const descontoNum = Math.round((Number(desconto) || 0) * 100) / 100
+  const total = Math.max(0, Math.round((totalSemDesconto - descontoNum) * 100) / 100)
+  const valorPago = valorDigitado ?? total.toFixed(2)
   const valorPagoNum = Number(valorPago) || 0
   const troco = Math.max(0, valorPagoNum - total)
 
@@ -85,11 +87,7 @@ export default function PagamentoModal({
                 className={`payment-method-btn ${formaPagamento === metodo.id ? 'active' : ''}`}
                 onClick={() => {
                   setFormaPagamento(metodo.id)
-                  if (metodo.id === 'FIADO') {
-                    setValorPago('0.00')
-                  } else if (metodo.id !== 'DINHEIRO') {
-                    setValorPago(total.toFixed(2))
-                  }
+                  setValorPago(null)
                 }}
               >
                 {metodo.label}
@@ -200,7 +198,7 @@ export default function PagamentoModal({
           <button
             type="button"
             className="button primary lg"
-            disabled={salvando || (formaPagamento === 'DINHEIRO' && valorPagoNum < total) || (formaPagamento === 'FIADO' && !clienteSelecionadoId)}
+            disabled={salvando || (formaPagamento === 'DINHEIRO' && valorPagoNum < total) || (formaPagamento === 'FIADO' && (!clienteSelecionadoId || excede))}
             onClick={handleConfirmar}
           >
             {salvando ? 'Processando...' : 'Confirmar Venda (Enter)'}

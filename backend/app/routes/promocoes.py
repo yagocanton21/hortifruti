@@ -9,7 +9,11 @@ from app.routes.auth import exigir_gerente, obter_usuario_logado
 from app.schemas.promocao import PromocaoCreate, PromocaoResponse, PromocaoUpdate
 from app.services import promocao_service
 
-router = APIRouter(prefix="/api/promocoes", tags=["promocoes"])
+router = APIRouter(
+    prefix="/api/promocoes",
+    tags=["promocoes"],
+    dependencies=[Depends(obter_usuario_logado)],
+)
 DbSession = Annotated[Session, Depends(get_db)]
 GerenteAtual = Annotated[Usuario, Depends(exigir_gerente)]
 

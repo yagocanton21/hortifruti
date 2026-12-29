@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { moeda } from '../../utils/formatters.js'
 
 export default function ReceberFiadoModal({ cliente, onClose, onConfirm }) {
-  const [valor, setValor] = useState(String(cliente.saldo_devedor.toFixed(2)))
+  const divida = Number(cliente.saldo_devedor) // a API envia decimais como texto
+  const [valor, setValor] = useState(divida.toFixed(2))
+  const [formaPagamento, setFormaPagamento] = useState('DINHEIRO')
   const [observacao, setObservacao] = useState('Recebimento no caixa')
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState('')
@@ -18,7 +20,7 @@ export default function ReceberFiadoModal({ cliente, onClose, onConfirm }) {
 
     setSalvando(true)
     try {
-      await onConfirm(cliente.id, val, observacao.trim() || undefined)
+      await onConfirm(cliente.id, val, observacao.trim() || undefined, formaPagamento)
       onClose()
     } catch (err) {
       setErro(err.message || 'Erro ao registrar pagamento.')
@@ -46,7 +48,7 @@ export default function ReceberFiadoModal({ cliente, onClose, onConfirm }) {
               <div style={{ marginTop: '0.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontSize: '0.9rem', color: '#475569' }}>Dívida Atual:</span>
                 <strong style={{ fontSize: '1.25rem', color: '#dc2626' }}>
-                  {moeda.format(cliente.saldo_devedor)}
+                  {moeda.format(divida)}
                 </strong>
               </div>
             </div>
@@ -58,7 +60,7 @@ export default function ReceberFiadoModal({ cliente, onClose, onConfirm }) {
                   type="button"
                   className="text-button"
                   style={{ fontSize: '0.8rem', color: '#0284c7' }}
-                  onClick={() => setValor(String(cliente.saldo_devedor.toFixed(2)))}
+                  onClick={() => setValor(divida.toFixed(2))}
                 >
                   Pagar Total
                 </button>
@@ -67,7 +69,7 @@ export default function ReceberFiadoModal({ cliente, onClose, onConfirm }) {
                 type="number"
                 step="0.01"
                 min="0.01"
-                max={cliente.saldo_devedor}
+                max={divida}
                 required
                 value={valor}
                 onChange={(e) => setValor(e.target.value)}
@@ -81,8 +83,26 @@ export default function ReceberFiadoModal({ cliente, onClose, onConfirm }) {
                 }}
               />
               <small style={{ color: '#16a34a', display: 'block', marginTop: '4px' }}>
-                💡 Este valor entrará automaticamente no saldo do seu turno de caixa aberto.
+                {formaPagamento === 'DINHEIRO'
+                  ? '💡 Entra no saldo da gaveta do caixa aberto.'
+                  : '💡 Não entra na gaveta; fica registrado no extrato do cliente.'}
               </small>
+            </div>
+
+            <div>
+              <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '4px' }}>
+                Forma de Pagamento *
+              </label>
+              <select
+                value={formaPagamento}
+                onChange={(e) => setFormaPagamento(e.target.value)}
+                style={{ width: '100%', padding: '0.5rem', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+              >
+                <option value="DINHEIRO">Dinheiro</option>
+                <option value="PIX">PIX</option>
+                <option value="CARTAO_DEBITO">Cartão de Débito</option>
+                <option value="CARTAO_CREDITO">Cartão de Crédito</option>
+              </select>
             </div>
 
             <div>

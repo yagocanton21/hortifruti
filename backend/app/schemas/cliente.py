@@ -1,5 +1,6 @@
 from datetime import datetime
 from decimal import Decimal
+from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.cliente import TipoRegistroFiado
@@ -52,4 +53,5 @@ class ClienteResponse(BaseModel):
 
 class PagamentoFiadoCreate(BaseModel):
     valor: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+    forma_pagamento: Literal["DINHEIRO", "PIX", "CARTAO_DEBITO", "CARTAO_CREDITO"] = "DINHEIRO"
     observacao: str | None = Field(default=None, max_length=255)

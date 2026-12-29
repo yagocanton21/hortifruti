@@ -153,7 +153,7 @@ def abrir_caixa(db: Session, usuario_id: int, dados: AberturaCaixaCreate) -> Tur
 
 
 def registrar_movimentacao(
-    db: Session, usuario_id: int, dados: MovimentacaoCaixaCreate
+    db: Session, usuario_id: int, dados: MovimentacaoCaixaCreate, confirmar: bool = True
 ) -> MovimentacaoCaixa:
     turno = obter_turno_aberto(db)
     if not turno:
@@ -176,9 +176,11 @@ def registrar_movimentacao(
         motivo=dados.motivo.strip(),
     )
     db.add(movimentacao)
-    db.commit()
-
+    db.flush()
     recalcular_totais_turno(db, turno)
+    if not confirmar:
+        db.flush()
+        return movimentacao
     db.commit()
     db.refresh(movimentacao)
     return movimentacao

@@ -1,3 +1,5 @@
+import logging
+import secrets
 from datetime import datetime, timedelta, timezone
 import bcrypt
 import jwt
@@ -9,6 +11,7 @@ from app.models.usuario import PerfilUsuario, Usuario
 from app.schemas.usuario import UsuarioCreate
 
 settings = get_settings()
+logger = logging.getLogger("uvicorn.error")
 
 
 def gerar_hash_senha(senha: str) -> str:
@@ -98,27 +101,36 @@ def atualizar_usuario(db: Session, usuario_id: int, dados) -> Usuario | None:
 
 
 def garantir_usuarios_iniciais(db: Session) -> None:
-    # Garante admin e um operador de teste inicial caso a tabela esteja vazia
+    """Cria o gerente no primeiro uso e avisa se ainda existirem senhas padrão."""
     admin = buscar_usuario_por_username(db, "admin")
     if not admin:
+        senha = settings.admin_senha_inicial or secrets.token_urlsafe(9)
         criar_usuario(
             db,
-            UsuarioCreate(
+            UsuarioCreate.model_construct(
                 nome="Administrador Gerente",
                 username="admin",
-                senha="admin",
+                senha=senha,
                 perfil=PerfilUsuario.GERENTE,
+                ativo=True,
+            ),
+        )
+        if not settings.admin_senha_inicial:
+            logger.warning("PRIMEIRO ACESSO -> usuario: admin | senha: %s (troque após entrar)", senha)
+
+    if settings.operador_senha_inicial and not buscar_usuario_por_username(db, "caixa"):
+        criar_usuario(
+            db,
+            UsuarioCreate.model_construct(
+                nome="Operador Caixa",
+                username="caixa",
+                senha=settings.operador_senha_inicial,
+                perfil=PerfilUsuario.OPERADOR,
+                ativo=True,
             ),
         )
 
-    operador = buscar_usuario_por_username(db, "caixa")
-    if not operador:
-        criar_usuario(
-            db,
-            UsuarioCreate(
-                nome="Operador Caixa",
-                username="caixa",
-                senha="123",
-                perfil=PerfilUsuario.OPERADOR,
-            ),
-        )
+    for username, senha_padrao in (("admin", "admin"), ("caixa", "123")):
+        usuario = buscar_usuario_por_username(db, username)
+        if usuario and usuario.ativo and verificar_senha(senha_padrao, usuario.senha_hash):
+            logger.warning("SEGURANCA: o usuario '%s' ainda usa a senha padrao. Troque agora.", username)

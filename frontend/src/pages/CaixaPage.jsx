@@ -21,6 +21,7 @@ import {
   registrarMovimentacaoCaixa,
   registrarVenda,
 } from '../services/api.js'
+import { calcularSubtotal } from '../utils/formatters.js'
 
 export default function CaixaPage() {
   const { usuario, logout } = useAuth()
@@ -69,24 +70,26 @@ export default function CaixaPage() {
   }, [carregarStatusCaixa])
 
   // Carrega catálogo de produtos, promoções ativas e clientes
-  useEffect(() => {
-    listarProdutos({ ativo: 'true' })
-      .then((dados) => {
-        const lista = Array.isArray(dados) ? dados : (dados.itens ?? [])
-        setProdutosCatalogo(lista)
-      })
-      .catch((err) => {
-        setMensagem({ tipo: 'erro', texto: `Falha ao carregar produtos: ${err.message}` })
-      })
+  const carregarCatalogo = useCallback(async () => {
+    const [dados, promos] = await Promise.all([
+      listarProdutos({ ativo: 'true' }),
+      listarPromocoes({ apenasAtivas: true }),
+    ])
+    const lista = Array.isArray(dados) ? dados : (dados.itens ?? [])
+    setProdutosCatalogo(lista)
+    setPromocoesAtivas(promos || [])
+    return { lista, promos: promos || [] }
+  }, [])
 
-    listarPromocoes({ apenasAtivas: true })
-      .then((dados) => setPromocoesAtivas(dados || []))
-      .catch(() => {})
+  useEffect(() => {
+    carregarCatalogo().catch((err) => {
+      setMensagem({ tipo: 'erro', texto: `Falha ao carregar produtos: ${err.message}` })
+    })
 
     listarClientes({ apenasAtivos: true })
       .then((dados) => setClientesFiado(dados || []))
       .catch(() => {})
-  }, [])
+  }, [carregarCatalogo])
 
   useEffect(() => {
     if (caixaStatus?.aberto) {
@@ -122,19 +125,22 @@ export default function CaixaPage() {
   }, [caixaStatus?.aberto, carrinho.length, modalPagamentoAberto, modalBuscaAberto, modalPesoAberto, modalMovAberto, modalFecharAberto, vendaConcluida])
 
   // Utilitário de Promoção
-  function obterInfoPreco(produto) {
+  function obterInfoPreco(produto, promos = promocoesAtivas) {
     const agora = new Date()
-    const promo = promocoesAtivas.find((p) => {
-      if (p.produto_id !== produto.id || !p.ativa) return false
-      if (p.data_inicio && new Date(p.data_inicio) > agora) return false
-      if (p.data_fim && new Date(p.data_fim) < agora) return false
-      return true
-    })
+    // Com mais de uma oferta vigente vale a menor, como no servidor.
+    const [promo] = promos
+      .filter((p) => {
+        if (p.produto_id !== produto.id || !p.ativa) return false
+        if (p.data_inicio && new Date(p.data_inicio) > agora) return false
+        if (p.data_fim && new Date(p.data_fim) < agora) return false
+        return true
+      })
+      .sort((a, b) => Number(a.preco_promocional) - Number(b.preco_promocional))
     if (promo) {
       return {
         preco: Number(promo.preco_promocional),
         isPromo: true,
-        tituloPromo: promo.titulo || 'Oferta',
+        tituloPromo: promo.nome || 'Oferta',
         precoOriginal: Number(produto.preco_atual),
       }
     }
@@ -147,39 +153,39 @@ export default function CaixaPage() {
   }
 
   // Parser de balança etiquetadora EAN-13 (iniciado em 2)
-  const decodificarCodigoBalanca = useCallback((codigo) => {
+  function decodificarCodigoBalanca(codigo) {
     if (codigo.length !== 13 || !codigo.startsWith('2')) return null
 
-    for (const produto of produtosCatalogo) {
-      const codInt = produto.codigo_interno.replace(/\D/g, '')
-      if (!codInt) continue
-
-      const pedaco4 = codigo.slice(1, 5)
-      const pedaco5 = codigo.slice(1, 6)
-      const bate4 = codInt.padStart(4, '0') === pedaco4 || codInt === pedaco4
-      const bate5 = codInt.padStart(5, '0') === pedaco5 || codInt === pedaco5
-
-      if (bate4 || bate5) {
-        const valorCentavosStr = bate4 ? codigo.slice(5, 11) : codigo.slice(6, 11)
-        const valorTotal = parseInt(valorCentavosStr, 10) / 100
-        const precoKg = Number(produto.preco_atual)
-        const pesoCalculado = precoKg > 0 ? valorTotal / precoKg : 0
-
-        return {
-          produto,
-          quantidade_ou_peso: pesoCalculado > 0 ? Number(pesoCalculado.toFixed(3)) : 1,
-          preco_unitario: precoKg,
-          subtotal: valorTotal,
-          origem: 'balanca',
-        }
-      }
+    const acharPorCodigo = (tamanho) => {
+      const pedaco = codigo.slice(1, 1 + tamanho)
+      return produtosCatalogo.find((p) => {
+        const codInt = p.codigo_interno.replace(/\D/g, '')
+        return codInt && (codInt.padStart(tamanho, '0') === pedaco || codInt === pedaco)
+      })
     }
-    return null
-  }, [produtosCatalogo])
+
+    const produto4 = acharPorCodigo(4)
+    const bate4 = Boolean(produto4)
+    const produto = produto4 ?? acharPorCodigo(5)
+    if (!produto) return null
+
+    const valorCentavosStr = bate4 ? codigo.slice(5, 11) : codigo.slice(6, 11)
+    const valorTotal = parseInt(valorCentavosStr, 10) / 100
+    const precoKg = obterInfoPreco(produto).preco
+    const pesoCalculado = precoKg > 0 ? valorTotal / precoKg : 0
+
+    return {
+      produto,
+      quantidade_ou_peso: pesoCalculado > 0 ? Number(pesoCalculado.toFixed(3)) : 1,
+      preco_unitario: precoKg,
+      subtotal: valorTotal,
+      origem: 'balanca',
+    }
+  }
 
   function adicionarItem(produto, qtdOuPeso, subtotalCustom = null) {
     const { preco: unitario, isPromo, tituloPromo, precoOriginal } = obterInfoPreco(produto)
-    const sub = subtotalCustom !== null ? subtotalCustom : Number((qtdOuPeso * unitario).toFixed(2))
+    const sub = subtotalCustom !== null ? subtotalCustom : calcularSubtotal(qtdOuPeso, unitario)
 
     const novoItem = {
       idTemp: Date.now() + Math.random(),
@@ -193,6 +199,7 @@ export default function CaixaPage() {
       tituloPromo,
       precoOriginal,
       subtotal: sub,
+      valorEtiqueta: subtotalCustom,
     }
 
     setCarrinho((antigo) => [novoItem, ...antigo])
@@ -291,20 +298,46 @@ export default function CaixaPage() {
       cliente_id: dados.clienteId,
       itens: carrinho.map((item) => ({
         produto_id: item.produto_id,
-        codigo_interno: item.codigo_interno,
-        nome: item.nome,
-        unidade_venda: item.unidade_venda,
         quantidade_ou_peso: item.quantidade_ou_peso.toString(),
-        preco_unitario: item.preco_unitario.toString(),
+        preco_unitario: item.preco_unitario.toFixed(2),
+        valor_etiqueta: item.valorEtiqueta?.toFixed(2),
       })),
     }
 
-    const res = await registrarVenda(payload)
+    let res
+    try {
+      res = await registrarVenda(payload)
+    } catch (err) {
+      if (err.status !== 409) throw err
+      await atualizarPrecosDoCarrinho()
+      setModalPagamentoAberto(false)
+      setMensagem({ tipo: 'aviso', texto: `${err.message} O carrinho foi atualizado.` })
+      return
+    }
     setVendaConcluida(res)
     setModalPagamentoAberto(false)
     setCarrinho([])
     carregarStatusCaixa()
     listarClientes({ apenasAtivos: true }).then((d) => setClientesFiado(d || [])).catch(() => {})
+  }
+
+  async function atualizarPrecosDoCarrinho() {
+    const { lista, promos } = await carregarCatalogo()
+    setCarrinho((antigo) =>
+      antigo.flatMap((item) => {
+        const produto = lista.find((p) => p.id === item.produto_id)
+        if (!produto) return [] // produto desativado
+        const { preco, isPromo, tituloPromo, precoOriginal } = obterInfoPreco(produto, promos)
+        const atualizado = { ...item, preco_unitario: preco, isPromo, tituloPromo, precoOriginal }
+        // Etiqueta mantém o valor impresso; o restante é recalculado.
+        if (item.valorEtiqueta != null) {
+          atualizado.quantidade_ou_peso = Number((item.valorEtiqueta / preco).toFixed(3))
+        } else {
+          atualizado.subtotal = calcularSubtotal(item.quantidade_ou_peso, preco)
+        }
+        return [atualizado]
+      }),
+    )
   }
 
   async function handleAbrirCaixa(saldoInicial) {
@@ -368,7 +401,7 @@ export default function CaixaPage() {
                   ref={inputCodigoRef}
                   value={codigoInput}
                   onChange={(e) => setCodigoInput(e.target.value)}
-                  placeholder="Passe o leitor ou digite o código... (F3 para buscar)"
+                  placeholder="Passe o leitor ou digite o código"
                   autoComplete="off"
                 />
                 <button type="submit" className="button primary">

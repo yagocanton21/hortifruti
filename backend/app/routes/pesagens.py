@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.database.database import get_db
+from app.routes.auth import obter_usuario_logado
 from app.schemas.pesagem import (
     CalculoPesagemRequest,
     CalculoPesagemResponse,
@@ -11,13 +12,17 @@ from app.schemas.pesagem import (
 )
 from app.services.pesagem_service import (
     buscar_pesagem,
-    calcular_pesagem,
+    calcular_com_cadastro,
     cancelar_pesagem,
     registrar_pesagem,
 )
 from app.services.produto_service import buscar_produto
 
-router = APIRouter(prefix="/api/pesagens", tags=["pesagens"])
+router = APIRouter(
+    prefix="/api/pesagens",
+    tags=["pesagens"],
+    dependencies=[Depends(obter_usuario_logado)],
+)
 DbSession = Annotated[Session, Depends(get_db)]
 
 
@@ -30,7 +35,7 @@ def calcular(dados: CalculoPesagemRequest, db: DbSession) -> CalculoPesagemRespo
             detail="Produto não encontrado.",
         )
     try:
-        return calcular_pesagem(produto, dados.peso_kg)
+        return calcular_com_cadastro(db, produto, dados)
     except ValueError as error:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -47,7 +52,7 @@ def registrar(dados: CalculoPesagemRequest, db: DbSession) -> PesagemResponse:
             detail="Produto não encontrado.",
         )
     try:
-        return registrar_pesagem(db, produto, dados.peso_kg)
+        return registrar_pesagem(db, produto, dados)
     except ValueError as error:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,

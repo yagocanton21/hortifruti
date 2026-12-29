@@ -156,24 +156,30 @@ td strong { color: #203028; font-weight: 700; }
 .preview-badge { padding: 6px 10px; border-radius: 99px; color: #4b6655; background: #eaf1e8; font-size: .7rem; font-weight: 800; }
 .preview-actions { display: flex; align-items: center; gap: 10px; }
 .preview-actions .button { min-height: 38px; font-size: .78rem; }
-.produce-label { width: 420px; max-width: 100%; margin: 28px auto 4px; padding: 18px; border: 1px solid #bfc4bd; background: #fff; color: #111; font-family: Arial, sans-serif; box-shadow: 0 8px 25px rgba(24, 35, 28, .12); }
-.produce-label header { padding-bottom: 8px; display: flex; justify-content: space-between; border-bottom: 2px solid #111; font-size: .7rem; }
-.produce-label header strong { letter-spacing: .12em; }
-.label-product { padding: 12px 0 10px; }
-.label-product span, .label-product strong { display: block; }
-.label-product span { font-family: ui-monospace, monospace; font-size: .68rem; }
-.label-product strong { margin-top: 3px; font-size: 1.15rem; text-transform: uppercase; }
-.label-values { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid #aaa; border-bottom: 1px solid #aaa; }
-.label-values > div { padding: 8px 0; }
-.label-values > div + div { padding-left: 12px; border-left: 1px solid #aaa; }
-.label-values span, .label-values strong, .label-total span, .label-total strong { display: block; }
-.label-values span, .label-total span { margin-bottom: 3px; font-size: .58rem; font-weight: 700; text-transform: uppercase; }
-.label-values strong { font-size: .9rem; }
-.label-total { padding: 9px 0; display: flex; align-items: end; justify-content: space-between; border-bottom: 1px solid #aaa; }
-.label-total strong { font-size: 1.55rem; }
-.barcode-area { padding-top: 10px; text-align: center; overflow: hidden; }
-.barcode-area svg { width: 100%; height: 54px; display: block; }
-.barcode-area code { display: block; margin-top: 4px; color: #111; font-size: .72rem; font-weight: 700; letter-spacing: .18em; }
+.produce-label { width: 360px; max-width: 100%; margin: 28px auto 4px; padding: 14px; border: 1px solid #bfc4bd; background: #fff; color: #000; font-family: Arial, sans-serif; line-height: 1.25; box-shadow: 0 8px 25px rgba(24, 35, 28, .12); }
+.produce-label header { padding-bottom: 6px; border-bottom: 2px solid #000; text-align: center; font-size: .68rem; }
+.produce-label header strong, .produce-label header span { display: block; }
+.produce-label header strong { font-size: .85rem; text-transform: uppercase; }
+.label-product { padding: 6px 0; font-size: 1.05rem; font-weight: 800; text-transform: uppercase; }
+.label-values { display: grid; grid-template-columns: 1fr 1fr 1.2fr; padding: 5px 0; border-top: 1px solid #000; border-bottom: 1px solid #000; }
+.label-values span, .label-values strong { display: block; }
+.label-values span { font-size: .62rem; font-weight: 700; text-transform: uppercase; }
+.label-values strong { font-size: .95rem; }
+.label-total { text-align: right; }
+.label-values .label-total strong { font-size: 1.3rem; }
+.label-info { padding: 5px 0; display: flex; flex-wrap: wrap; gap: 0 10px; font-size: .7rem; }
+.barcode-area { text-align: center; }
+.barcode-area svg { max-width: 100%; }
+.price-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 14px; padding-bottom: 18px; }
+.price-toolbar .price-search { flex: 1; min-width: 220px; }
+.price-toolbar form { display: flex; align-items: end; gap: 8px; }
+.price-table { width: 100%; }
+.price-table input { width: 110px; min-height: 40px; text-align: right; font-weight: 700; }
+.price-table input[aria-invalid="true"] { border-color: #c0392b; background: #fcebea; }
+.price-offer { margin-left: 8px; color: #9a5b13; font-weight: 700; }
+.price-warning { color: #b0352c; font-weight: 800; }
+.price-footer { position: sticky; bottom: 0; padding: 14px 0 0; display: flex; align-items: center; justify-content: flex-end; gap: 12px; background: #fff; }
+.price-footer > span { margin-right: auto; font-weight: 700; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
 
 @media (max-width: 720px) {
@@ -199,34 +205,32 @@ td strong { color: #203028; font-weight: 700; }
   .preview-actions { width: 100%; align-items: stretch; flex-direction: column; }
 }
 
+/* Impressão da etiqueta. Só vale quando há etiqueta na tela (senão o cupom saía em branco). */
 @media print {
-  @page { size: 60mm 40mm; margin: 0; }
-  body { background: #fff; }
-  body * { visibility: hidden !important; }
-  .produce-label, .produce-label * { visibility: visible !important; }
+  body:has(.produce-label) { background: #fff; }
+  body:has(.produce-label) * { visibility: hidden !important; }
+  body:has(.produce-label) .produce-label, body:has(.produce-label) .produce-label * { visibility: visible !important; }
   .produce-label {
     position: absolute;
     inset: 0 auto auto 0;
     width: 60mm;
-    height: 40mm;
+    max-width: 60mm;
+    height: 60mm;
     margin: 0;
     padding: 2mm;
     overflow: hidden;
     border: 0;
     box-shadow: none;
   }
-  .produce-label header { padding-bottom: 1mm; font-size: 6pt; }
-  .label-product { padding: 1.5mm 0 1mm; }
-  .label-product span { font-size: 5.5pt; }
-  .label-product strong { margin-top: 0; font-size: 9pt; }
-  .label-values > div { padding: 1mm 0; }
-  .label-values span, .label-total span { margin-bottom: 0; font-size: 5pt; }
-  .label-values strong { font-size: 7pt; }
-  .label-total { padding: 1mm 0; }
-  .label-total strong { font-size: 12pt; }
-  .barcode-area { padding-top: 1mm; }
-  .barcode-area svg { height: 10mm; }
-  .barcode-area code { margin-top: 0; font-size: 6pt; }
+  .produce-label header { padding-bottom: .8mm; font-size: 6pt; }
+  .produce-label header strong { font-size: 8pt; }
+  .label-product { padding: 1mm 0; font-size: 10pt; }
+  .label-values { padding: .8mm 0; }
+  .label-values span { font-size: 6pt; }
+  .label-values strong { font-size: 9pt; }
+  .label-values .label-total strong { font-size: 12pt; }
+  .label-info { padding: .8mm 0; gap: 0 2mm; font-size: 6.5pt; }
+  .barcode-area svg { width: 46mm; height: 17mm; }
 }
 
 @media (max-width: 900px) {
@@ -407,37 +411,21 @@ td strong { color: #203028; font-weight: 700; }
   font-family: Inter, system-ui, sans-serif;
 }
 .pos-header {
-  height: 68px;
+  min-height: 72px;
   background: #0f1511;
   border-bottom: 1px solid #223027;
-  padding: 0 24px;
+  padding: 12px 24px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  gap: 12px 20px;
 }
 .pos-brand { display: flex; align-items: center; gap: 12px; }
+.pos-brand h1 { margin: 0; font-size: 1.25rem; line-height: 1.2; letter-spacing: .02em; }
 .pos-logo-icon { font-size: 1.8rem; }
-.pos-brand strong { display: block; font-size: 1.05rem; color: #4eed84; }
 .pos-brand small { color: #889e90; font-size: 0.72rem; }
 
-.pos-shortcuts-bar { display: flex; gap: 8px; }
-.shortcut-badge {
-  background: #1c2820;
-  border: 1px solid #2e4235;
-  padding: 5px 11px;
-  border-radius: 8px;
-  font-size: 0.78rem;
-  color: #c4d4c9;
-}
-.shortcut-badge strong {
-  color: #4eed84;
-  background: #0f1813;
-  padding: 2px 6px;
-  border-radius: 4px;
-  margin-right: 4px;
-}
-
-.pos-user-area { display: flex; align-items: center; gap: 16px; }
+.pos-user-area { display: flex; align-items: center; gap: 14px; padding-left: 20px; border-left: 1px solid #223027; }
 .pos-operator-info { text-align: right; }
 .operator-role { display: block; font-size: 0.7rem; color: #869c8e; font-weight: 700; }
 .pos-operator-info strong { color: #fff; font-size: 0.88rem; }
@@ -795,10 +783,12 @@ td strong { color: #203028; font-weight: 700; }
   gap: 8px;
   background: #101c13;
   border: 1px solid #284431;
-  padding: 6px 14px;
+  min-height: 44px;
+  padding: 0 18px;
   border-radius: 999px;
-  font-size: 0.85rem;
+  font-size: 0.9rem;
   color: #cfded4;
+  white-space: nowrap;
 }
 .pos-drawer-badge strong {
   color: #4eed84;
@@ -807,8 +797,16 @@ td strong { color: #203028; font-weight: 700; }
 .pos-header-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
+  margin-left: auto;
 }
+
+/* Botões no tema escuro do PDV */
+.pos-screen .button.secondary { align-self: stretch; }
+.pos-screen .button.ghost { color: #dbe8df; background: #1c2820; border: 1px solid #2e4235; }
+.pos-screen .button.ghost:hover:not(:disabled) { background: #26372c; }
+.pos-screen .button:disabled { cursor: not-allowed; opacity: .45; }
+.pos-header .button { min-height: 44px; padding: 0 16px; font-size: .88rem; white-space: nowrap; }
 .pos-caixa-fechado-overlay {
   display: flex;
   align-items: center;

@@ -1,10 +1,18 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP
+from zoneinfo import ZoneInfo
+
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
+from app.models.caixa import StatusTurnoCaixa, TipoMovimentacaoCaixa
+from app.models.cliente import Cliente
+from app.models.produto import Produto, UnidadeVenda
 from app.models.venda import FormaPagamento, ItemVenda, StatusVenda, Venda
-from app.schemas.venda import VendaCreate
+from app.schemas.caixa import MovimentacaoCaixaCreate
+from app.schemas.venda import ItemVendaCreate, VendaCreate
+from app.services import caixa_service, cliente_service, estoque_service, promocao_service
 
 CASAS_DECIMAIS = Decimal("0.01")
 
@@ -13,71 +21,93 @@ def arredondar_moeda(valor: Decimal) -> Decimal:
     return valor.quantize(CASAS_DECIMAIS, rounding=ROUND_HALF_UP)
 
 
+class PrecoDesatualizado(ValueError):
+    """O preço mostrado na tela não é mais o preço vigente."""
+
+
+def agora_local() -> datetime:
+    return datetime.now(ZoneInfo(get_settings().fuso_horario))
+
+
 def gerar_codigo_venda(db: Session) -> str:
-    hoje = datetime.now(timezone.utc).strftime("%Y%m%d")
-    prefixo = f"V{hoje}"
+    prefixo = f"V{agora_local():%Y%m%d}"
     total_hoje = db.scalar(
         select(func.count(Venda.id)).where(Venda.codigo_venda.like(f"{prefixo}%"))
     ) or 0
-    sequencial = total_hoje + 1
-    return f"{prefixo}{sequencial:04d}"
+    return f"{prefixo}{total_hoje + 1:04d}"
 
 
-def registrar_venda(
-    db: Session, dados: VendaCreate, usuario_id: int | None = None
-) -> Venda:
-    subtotal = Decimal("0.00")
-    itens_model: list[ItemVenda] = []
+def montar_item(db: Session, item: ItemVendaCreate) -> ItemVenda:
+    """Monta o item usando apenas o cadastro como fonte de nome e preço."""
+    produto = db.get(Produto, item.produto_id)
+    if not produto or not produto.ativo:
+        raise ValueError("Produto não encontrado ou inativo.")
 
-    for item in dados.itens:
-        item_subtotal = arredondar_moeda(item.quantidade_ou_peso * item.preco_unitario)
-        subtotal += item_subtotal
+    preco = promocao_service.obter_preco_promocional_ativo(db, produto.id)
+    if preco is None:
+        preco = produto.preco_atual
+    if item.preco_unitario != preco:
+        raise PrecoDesatualizado(f"O preço de {produto.nome} mudou para R$ {preco}. Confira a venda.")
 
-        itens_model.append(
-            ItemVenda(
-                produto_id=item.produto_id,
-                codigo_interno=item.codigo_interno,
-                nome=item.nome,
-                unidade_venda=item.unidade_venda,
-                quantidade_ou_peso=item.quantidade_ou_peso,
-                preco_unitario=item.preco_unitario,
-                subtotal=item_subtotal,
-            )
+    quantidade = item.quantidade_ou_peso
+    if item.valor_etiqueta is not None:
+        if produto.unidade_venda != UnidadeVenda.KG or preco <= 0:
+            raise ValueError(f"{produto.nome} não aceita etiqueta de balança.")
+        # O valor cobrado é o impresso na etiqueta; o peso é derivado dele.
+        subtotal = item.valor_etiqueta
+        quantidade = max(
+            Decimal("0.001"), (subtotal / preco).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP)
         )
+    else:
+        if produto.unidade_venda == UnidadeVenda.UN and quantidade != quantidade.to_integral_value():
+            raise ValueError(f"{produto.nome} é vendido por unidade inteira.")
+        subtotal = arredondar_moeda(quantidade * preco)
+
+    return ItemVenda(
+        produto_id=produto.id,
+        codigo_interno=produto.codigo_interno,
+        nome=produto.nome,
+        unidade_venda=produto.unidade_venda.value,
+        quantidade_ou_peso=quantidade,
+        preco_unitario=preco,
+        subtotal=subtotal,
+    )
+
+
+def registrar_venda(db: Session, dados: VendaCreate, usuario_id: int) -> Venda:
+    """Grava venda, estoque e fiado em uma única transação: ou tudo, ou nada."""
+    itens_model = [montar_item(db, item) for item in dados.itens]
+    subtotal = sum((item.subtotal for item in itens_model), Decimal("0.00"))
 
     desconto = arredondar_moeda(dados.desconto)
     if desconto > subtotal:
         raise ValueError("O desconto não pode ser maior que o subtotal da venda.")
+    total = subtotal - desconto
 
-    total = max(Decimal("0.00"), subtotal - desconto)
+    troco = Decimal("0.00")
     if dados.forma_pagamento == FormaPagamento.FIADO:
         valor_pago = Decimal("0.00")
-        troco = Decimal("0.00")
-    else:
+    elif dados.forma_pagamento == FormaPagamento.DINHEIRO:
         valor_pago = arredondar_moeda(dados.valor_pago)
         if valor_pago < total:
             raise ValueError(f"Valor pago (R$ {valor_pago}) é menor que o total da venda (R$ {total}).")
-        troco = arredondar_moeda(valor_pago - total)
+        troco = valor_pago - total
+    else:
+        # PIX e cartão cobram exatamente o total, sem troco.
+        valor_pago = total
 
-    codigo_venda = gerar_codigo_venda(db)
-
-    # Validação para venda em Fiado
+    cliente = None
     if dados.forma_pagamento == FormaPagamento.FIADO:
         if not dados.cliente_id:
             raise ValueError("Para vendas na modalidade FIADO, é obrigatório selecionar um cliente cadastrado.")
-        from app.services import cliente_service
-        cliente = cliente_service.buscar_cliente(db, dados.cliente_id)
+        cliente = db.get(Cliente, dados.cliente_id, with_for_update=True)
         if not cliente:
             raise ValueError("Cliente informado não foi encontrado.")
-        if not cliente.ativo:
-            raise ValueError(f"O cliente {cliente.nome} está inativo para compras a prazo.")
 
-    # Associa ao turno de caixa aberto, se houver
-    from app.services import caixa_service
     turno_aberto = caixa_service.obter_turno_aberto(db)
 
     venda = Venda(
-        codigo_venda=codigo_venda,
+        codigo_venda=gerar_codigo_venda(db),
         subtotal=subtotal,
         desconto=desconto,
         total=total,
@@ -87,15 +117,16 @@ def registrar_venda(
         status=StatusVenda.FINALIZADA,
         usuario_id=usuario_id,
         turno_id=turno_aberto.id if turno_aberto else None,
-        cliente_id=dados.cliente_id if dados.forma_pagamento == FormaPagamento.FIADO else None,
+        cliente_id=cliente.id if cliente else None,
         itens=itens_model,
     )
-
     db.add(venda)
-    db.commit()
+    db.flush()
 
-    # Dá baixa automática no estoque para os itens vendidos
-    from app.services import estoque_service
+    # Valida limite/cliente ativo; se falhar, nada é confirmado.
+    if cliente:
+        cliente_service.registrar_compra_fiado(db, cliente, venda.id, total)
+
     for it in itens_model:
         estoque_service.registrar_baixa_venda(
             db=db,
@@ -105,16 +136,10 @@ def registrar_venda(
             codigo_venda=venda.codigo_venda,
         )
 
-    # Se for fiado, debita na conta do cliente
-    if dados.forma_pagamento == FormaPagamento.FIADO:
-        from app.services import cliente_service
-        cliente = cliente_service.buscar_cliente(db, dados.cliente_id)
-        cliente_service.registrar_compra_fiado(db, cliente, venda.id, total)
-
     if turno_aberto:
         caixa_service.recalcular_totais_turno(db, turno_aberto)
-        db.commit()
 
+    db.commit()
     db.refresh(venda)
     return venda
 
@@ -122,7 +147,7 @@ def registrar_venda(
 def cancelar_venda(
     db: Session, venda_id: int, usuario_id: int, motivo: str
 ) -> Venda:
-    venda = db.get(Venda, venda_id)
+    venda = db.get(Venda, venda_id, with_for_update=True)
     if not venda:
         raise ValueError("Venda não encontrada.")
     if venda.status == StatusVenda.CANCELADA:
@@ -132,9 +157,8 @@ def cancelar_venda(
     venda.cancelada_em = datetime.now(timezone.utc)
     venda.motivo_cancelamento = motivo.strip()
     venda.usuario_cancelamento_id = usuario_id
+    db.flush()
 
-    # Estorna os produtos de volta ao estoque
-    from app.services import estoque_service
     for it in venda.itens:
         estoque_service.registrar_estorno_venda(
             db=db,
@@ -144,38 +168,52 @@ def cancelar_venda(
             codigo_venda=venda.codigo_venda,
         )
 
-    # Se era fiado, estorna o saldo devedor do cliente
     if venda.forma_pagamento == FormaPagamento.FIADO and venda.cliente_id:
-        from app.services import cliente_service
         cliente_service.estornar_compra_fiado(db, venda.cliente_id, venda.id, venda.total)
 
+    turno = caixa_service.buscar_turno_por_id(db, venda.turno_id) if venda.turno_id else None
+    if turno and turno.status == StatusTurnoCaixa.ABERTO:
+        caixa_service.recalcular_totais_turno(db, turno)
+    elif turno and venda.forma_pagamento == FormaPagamento.DINHEIRO and venda.total > 0:
+        # Turno já conferido não muda: a devolução sai da gaveta de hoje.
+        if not caixa_service.obter_turno_aberto(db):
+            raise ValueError("Abra o caixa para devolver o dinheiro desta venda de um turno já fechado.")
+        caixa_service.registrar_movimentacao(
+            db,
+            usuario_id,
+            MovimentacaoCaixaCreate(
+                tipo=TipoMovimentacaoCaixa.SANGRIA,
+                valor=venda.total,
+                motivo=f"Devolução da venda cancelada {venda.codigo_venda}",
+            ),
+            confirmar=False,
+        )
+
     db.commit()
-
-    # Se estava associada a um turno, recalcula os totais do turno
-    if venda.turno_id:
-        from app.services import caixa_service
-        turno = caixa_service.buscar_turno_por_id(db, venda.turno_id)
-        if turno:
-            caixa_service.recalcular_totais_turno(db, turno)
-            db.commit()
-
     db.refresh(venda)
     return venda
 
 
+def filtrar_periodo(stmt, data_inicio: date | None, data_fim: date | None):
+    """Datas são dias inteiros no fuso da loja (o dia final é incluído)."""
+    fuso = ZoneInfo(get_settings().fuso_horario)
+    if data_inicio:
+        stmt = stmt.where(Venda.criado_em >= datetime.combine(data_inicio, time.min, fuso))
+    if data_fim:
+        stmt = stmt.where(Venda.criado_em < datetime.combine(data_fim + timedelta(days=1), time.min, fuso))
+    return stmt
+
+
 def listar_vendas(
     db: Session,
-    data_inicio: datetime | None = None,
-    data_fim: datetime | None = None,
+    data_inicio: date | None = None,
+    data_fim: date | None = None,
     forma_pagamento: FormaPagamento | None = None,
     limite: int = 100,
 ) -> list[Venda]:
     stmt = select(Venda).order_by(Venda.criado_em.desc(), Venda.id.desc())
 
-    if data_inicio:
-        stmt = stmt.where(Venda.criado_em >= data_inicio)
-    if data_fim:
-        stmt = stmt.where(Venda.criado_em <= data_fim)
+    stmt = filtrar_periodo(stmt, data_inicio, data_fim)
     if forma_pagamento:
         stmt = stmt.where(Venda.forma_pagamento == forma_pagamento)
 
@@ -184,18 +222,14 @@ def listar_vendas(
 
 def obter_resumo_vendas(
     db: Session,
-    data_inicio: datetime | None = None,
-    data_fim: datetime | None = None,
+    data_inicio: date | None = None,
+    data_fim: date | None = None,
 ) -> dict:
     stmt_ativas = select(Venda).where(Venda.status == StatusVenda.FINALIZADA)
     stmt_canc = select(func.count(Venda.id)).where(Venda.status == StatusVenda.CANCELADA)
 
-    if data_inicio:
-        stmt_ativas = stmt_ativas.where(Venda.criado_em >= data_inicio)
-        stmt_canc = stmt_canc.where(Venda.criado_em >= data_inicio)
-    if data_fim:
-        stmt_ativas = stmt_ativas.where(Venda.criado_em <= data_fim)
-        stmt_canc = stmt_canc.where(Venda.criado_em <= data_fim)
+    stmt_ativas = filtrar_periodo(stmt_ativas, data_inicio, data_fim)
+    stmt_canc = filtrar_periodo(stmt_canc, data_inicio, data_fim)
 
     vendas = list(db.scalars(stmt_ativas).all())
     total_canceladas = db.scalar(stmt_canc) or 0
