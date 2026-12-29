@@ -64,7 +64,10 @@ def exigir_gerente(usuario: UsuarioLogado) -> Usuario:
 
 @router.post("/login", response_model=TokenResponse)
 def login(dados: UsuarioLogin, db: DbSession) -> TokenResponse:
-    usuario = auth_service.autenticar_usuario(db, dados.username, dados.senha)
+    try:
+        usuario = auth_service.autenticar_usuario(db, dados.username, dados.senha)
+    except auth_service.LoginBloqueado as error:
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(error)) from error
     if not usuario:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

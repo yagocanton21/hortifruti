@@ -44,13 +44,43 @@ def decodificar_token(token: str) -> dict | None:
         return None
 
 
+MAX_TENTATIVAS = 5
+MINUTOS_BLOQUEIO = 5
+
+
+class LoginBloqueado(Exception):
+    pass
+
+
 def autenticar_usuario(db: Session, username: str, senha: str) -> Usuario | None:
-    stmt = select(Usuario).where(Usuario.username == username, Usuario.ativo.is_(True))
+    """Confere a senha. Depois de várias falhas seguidas o usuário fica bloqueado."""
+    stmt = (
+        select(Usuario)
+        .where(Usuario.username == username, Usuario.ativo.is_(True))
+        .with_for_update()
+    )
     usuario = db.execute(stmt).scalar_one_or_none()
     if not usuario:
         return None
+
+    agora = datetime.now(timezone.utc)
+    if usuario.bloqueado_ate and usuario.bloqueado_ate > agora:
+        restante = int((usuario.bloqueado_ate - agora).total_seconds() // 60) + 1
+        db.commit()
+        raise LoginBloqueado(f"Muitas tentativas. Tente de novo em {restante} min.")
+
     if not verificar_senha(senha, usuario.senha_hash):
+        usuario.tentativas_falhas += 1
+        if usuario.tentativas_falhas >= MAX_TENTATIVAS:
+            usuario.tentativas_falhas = 0
+            usuario.bloqueado_ate = agora + timedelta(minutes=MINUTOS_BLOQUEIO)
+            logger.warning("SEGURANCA: usuario '%s' bloqueado por excesso de tentativas.", usuario.username)
+        db.commit()
         return None
+
+    usuario.tentativas_falhas = 0
+    usuario.bloqueado_ate = None
+    db.commit()
     return usuario
 
 
@@ -70,6 +100,7 @@ def criar_usuario(db: Session, dados: UsuarioCreate) -> Usuario:
         senha_hash=gerar_hash_senha(dados.senha),
         perfil=dados.perfil,
         ativo=dados.ativo,
+        desconto_maximo_percentual=dados.desconto_maximo_percentual,
     )
     db.add(usuario)
     db.commit()
@@ -92,8 +123,13 @@ def atualizar_usuario(db: Session, usuario_id: int, dados) -> Usuario | None:
         usuario.perfil = dados.perfil
     if dados.ativo is not None:
         usuario.ativo = dados.ativo
+    if dados.desconto_maximo_percentual is not None:
+        usuario.desconto_maximo_percentual = dados.desconto_maximo_percentual
     if dados.senha is not None and dados.senha.strip():
         usuario.senha_hash = gerar_hash_senha(dados.senha.strip())
+        # Trocar a senha também destrava o acesso.
+        usuario.tentativas_falhas = 0
+        usuario.bloqueado_ate = None
 
     db.commit()
     db.refresh(usuario)

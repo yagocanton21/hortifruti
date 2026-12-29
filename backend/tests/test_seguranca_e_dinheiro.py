@@ -213,3 +213,54 @@ def test_precos_em_lote_somente_gerente_e_sem_preco_zero(client, item):
     lote["itens"][0]["preco_novo"] = "1.00"
     operador = token(client, "caixa", "123")
     assert client.post("/api/produtos/precos-em-lote", json=lote, headers=operador).status_code == 403
+
+
+def test_login_bloqueia_apos_cinco_erros_e_gerente_destrava(client):
+    errado = {"username": "caixa", "senha": "errada"}
+    for _ in range(5):
+        assert client.post("/api/auth/login", json=errado).status_code == 401
+    certo = {"username": "caixa", "senha": "123"}
+    assert client.post("/api/auth/login", json=certo).status_code == 429
+    uid = next(u["id"] for u in client.get("/api/auth/usuarios").json() if u["username"] == "caixa")
+    client.patch(f"/api/auth/usuarios/{uid}", json={"senha": "novasenha"})
+    assert client.post("/api/auth/login", json={"username": "caixa", "senha": "novasenha"}).status_code == 200
+
+
+def test_desconto_acima_do_limite_exige_gerente(client, item):
+    it = item("DL1", "100.00")
+    operador = token(client, "caixa", "123")
+
+    def tentar(desconto, **extra):
+        return client.post("/api/vendas", headers=operador, json={
+            "forma_pagamento": "PIX", "valor_pago": "0", "itens": [it], "desconto": desconto, **extra})
+
+    assert tentar("5.00").status_code == 201  # dentro dos 5% padrão
+    assert tentar("5.01").status_code == 403
+    assert tentar("50.00", autorizacao={"username": "admin", "senha": "errada"}).status_code == 403
+    assert tentar("50.00", autorizacao={"username": "caixa", "senha": "123"}).status_code == 403
+    assert len(client.get("/api/vendas").json()) == 1
+    r = tentar("50.00", autorizacao={"username": "admin", "senha": "admin"})
+    assert r.status_code == 201 and r.json()["total"] == "50.00"
+
+
+def test_gerente_nao_tem_limite_de_desconto(client, item):
+    assert vender(client, [item("DL2", "10.00")], desconto="10.00").status_code == 201
+
+
+def test_fiado_eletronico_aparece_no_fechamento(client, item, caixa_aberto):
+    c = client.post("/api/clientes", json={"nome": "Fecha"}).json()
+    vender(client, [item("FF1", "30.00")], "FIADO", cliente_id=c["id"])
+    url = f"/api/clientes/{c['id']}/pagamento"
+    client.post(url, json={"valor": "10.00", "forma_pagamento": "PIX"})
+    client.post(url, json={"valor": "5.00", "forma_pagamento": "CARTAO_DEBITO"})
+    client.post(url, json={"valor": "4.00"})
+    turno = client.post("/api/caixa/fechar", json={"saldo_informado_gaveta": "104.00"}).json()
+    assert (turno["total_fiado_pix"], turno["total_fiado_debito"], turno["total_fiado_credito"]) == ("10.00", "5.00", "0.00")
+    assert turno["saldo_esperado_gaveta"] == "104.00"
+
+
+def test_operador_pode_pesar(client, item):
+    it = item("1009", "10.00", unidade="KG")
+    r = client.post("/api/pesagens", headers=token(client, "caixa", "123"),
+                    json={"produto_id": it["produto_id"], "peso_kg": "1.000"})
+    assert r.status_code == 201

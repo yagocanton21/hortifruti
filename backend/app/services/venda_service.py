@@ -9,10 +9,11 @@ from app.config import get_settings
 from app.models.caixa import StatusTurnoCaixa, TipoMovimentacaoCaixa
 from app.models.cliente import Cliente
 from app.models.produto import Produto, UnidadeVenda
+from app.models.usuario import PerfilUsuario, Usuario
 from app.models.venda import FormaPagamento, ItemVenda, StatusVenda, Venda
 from app.schemas.caixa import MovimentacaoCaixaCreate
 from app.schemas.venda import ItemVendaCreate, VendaCreate
-from app.services import caixa_service, cliente_service, estoque_service, promocao_service
+from app.services import auth_service, caixa_service, cliente_service, estoque_service, promocao_service
 
 CASAS_DECIMAIS = Decimal("0.01")
 
@@ -74,6 +75,35 @@ def montar_item(db: Session, item: ItemVendaCreate) -> ItemVenda:
     )
 
 
+class DescontoNaoAutorizado(ValueError):
+    """Desconto acima do limite do operador e sem senha de gerente válida."""
+
+
+def autorizar_desconto(
+    db: Session, dados: VendaCreate, subtotal: Decimal, desconto: Decimal, usuario_id: int
+) -> int | None:
+    """Devolve o id do gerente que liberou, quando a liberação foi necessária."""
+    usuario = db.get(Usuario, usuario_id)
+    if usuario.perfil == PerfilUsuario.GERENTE:
+        return None
+    limite = arredondar_moeda(subtotal * usuario.desconto_maximo_percentual / 100)
+    if desconto <= limite:
+        return None
+
+    mensagem = f"Desconto acima do seu limite de R$ {limite}. Peça a senha de um gerente."
+    if not dados.autorizacao:
+        raise DescontoNaoAutorizado(mensagem)
+    try:
+        gerente = auth_service.autenticar_usuario(
+            db, dados.autorizacao.username.strip().lower(), dados.autorizacao.senha
+        )
+    except auth_service.LoginBloqueado as error:
+        raise DescontoNaoAutorizado(str(error)) from error
+    if not gerente or gerente.perfil != PerfilUsuario.GERENTE:
+        raise DescontoNaoAutorizado("Usuário ou senha de gerente inválidos.")
+    return gerente.id
+
+
 def registrar_venda(db: Session, dados: VendaCreate, usuario_id: int) -> Venda:
     """Grava venda, estoque e fiado em uma única transação: ou tudo, ou nada."""
     itens_model = [montar_item(db, item) for item in dados.itens]
@@ -83,6 +113,8 @@ def registrar_venda(db: Session, dados: VendaCreate, usuario_id: int) -> Venda:
     if desconto > subtotal:
         raise ValueError("O desconto não pode ser maior que o subtotal da venda.")
     total = subtotal - desconto
+    # Antes de qualquer gravação: a conferência de senha faz seu próprio commit.
+    autorizado_por = autorizar_desconto(db, dados, subtotal, desconto, usuario_id)
 
     troco = Decimal("0.00")
     if dados.forma_pagamento == FormaPagamento.FIADO:
@@ -116,6 +148,7 @@ def registrar_venda(db: Session, dados: VendaCreate, usuario_id: int) -> Venda:
         troco=troco,
         status=StatusVenda.FINALIZADA,
         usuario_id=usuario_id,
+        desconto_autorizado_por_id=autorizado_por,
         turno_id=turno_aberto.id if turno_aberto else None,
         cliente_id=cliente.id if cliente else None,
         itens=itens_model,

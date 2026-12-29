@@ -1,4 +1,5 @@
 from datetime import datetime
+from decimal import Decimal
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.usuario import PerfilUsuario
@@ -16,6 +17,7 @@ class UsuarioResponse(BaseModel):
     perfil: PerfilUsuario
     ativo: bool
     criado_em: datetime
+    desconto_maximo_percentual: Decimal = Decimal("5")
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -32,6 +34,7 @@ class UsuarioCreate(BaseModel):
     senha: str = Field(min_length=6)
     perfil: PerfilUsuario = PerfilUsuario.OPERADOR
     ativo: bool = True
+    desconto_maximo_percentual: Decimal = Field(default=Decimal("5"), ge=0, le=100, decimal_places=2)
 
 
 class UsuarioUpdate(BaseModel):
@@ -39,4 +42,5 @@ class UsuarioUpdate(BaseModel):
     senha: str | None = Field(default=None, min_length=6)
     perfil: PerfilUsuario | None = None
     ativo: bool | None = None
+    desconto_maximo_percentual: Decimal | None = Field(default=None, ge=0, le=100, decimal_places=2)
 

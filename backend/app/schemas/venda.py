@@ -29,12 +29,18 @@ class ItemVendaResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class AutorizacaoGerente(BaseModel):
+    username: str = Field(min_length=1, max_length=50)
+    senha: str = Field(min_length=1)
+
+
 class VendaCreate(BaseModel):
     forma_pagamento: FormaPagamento
     valor_pago: Decimal = Field(ge=0, max_digits=12, decimal_places=2)
     desconto: Decimal = Field(default=Decimal("0.00"), ge=0, max_digits=12, decimal_places=2)
     itens: list[ItemVendaCreate] = Field(min_length=1)
     cliente_id: int | None = None
+    autorizacao: AutorizacaoGerente | None = None
 
 
 class VendaCancelamentoCreate(BaseModel):

@@ -9,6 +9,7 @@ from app.models.caixa import (
     TipoMovimentacaoCaixa,
     TurnoCaixa,
 )
+from app.models.cliente import RegistroFiado
 from app.models.venda import FormaPagamento, StatusVenda, Venda
 from app.schemas.caixa import (
     AberturaCaixaCreate,
@@ -94,6 +95,18 @@ def recalcular_totais_turno(db: Session, turno: TurnoCaixa) -> None:
     turno.total_pix = arredondar_moeda(tot_pix)
     turno.total_debito = arredondar_moeda(tot_debito)
     turno.total_credito = arredondar_moeda(tot_credito)
+
+    recebido = dict(
+        db.execute(
+            select(RegistroFiado.forma_pagamento, func.sum(RegistroFiado.valor))
+            .where(RegistroFiado.turno_id == turno.id)
+            .group_by(RegistroFiado.forma_pagamento)
+        ).all()
+    )
+    zero = Decimal("0.00")
+    turno.total_fiado_pix = recebido.get("PIX", zero)
+    turno.total_fiado_debito = recebido.get("CARTAO_DEBITO", zero)
+    turno.total_fiado_credito = recebido.get("CARTAO_CREDITO", zero)
 
     turno.total_vendas = arredondar_moeda(
         tot_dinheiro + tot_pix + tot_debito + tot_credito

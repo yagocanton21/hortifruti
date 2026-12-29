@@ -45,6 +45,9 @@ class TurnoCaixa(Base):
     total_debito: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0.00"))
     total_credito: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0.00"))
     total_vendas: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0.00"))
+    total_fiado_pix: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0.00"), server_default="0")
+    total_fiado_debito: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0.00"), server_default="0")
+    total_fiado_credito: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0.00"), server_default="0")
 
     saldo_esperado_gaveta: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0.00"))
     saldo_informado_gaveta: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)

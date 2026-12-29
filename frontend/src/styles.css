@@ -180,6 +180,9 @@ td strong { color: #203028; font-weight: 700; }
 .price-warning { color: #b0352c; font-weight: 800; }
 .price-footer { position: sticky; bottom: 0; padding: 14px 0 0; display: flex; align-items: center; justify-content: flex-end; gap: 12px; background: #fff; }
 .price-footer > span { margin-right: auto; font-weight: 700; }
+.discount-approval { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px; border: 1px solid #78350f; border-radius: 8px; background: #1c150b; }
+.discount-approval span { grid-column: 1 / -1; color: #f59e0b; font-size: .82rem; font-weight: 700; }
+.discount-approval input { min-width: 0; min-height: 40px; padding: 0 10px; border-radius: 6px; border: 1px solid #78350f; background: #0d1510; color: #fff; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
 
 @media (max-width: 720px) {

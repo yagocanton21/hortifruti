@@ -79,6 +79,22 @@ export default function RelatorioFechamentoView({ relatorio, usuario, onConcluir
             </div>
           </div>
 
+          {Number(relatorio.total_fiado_pix) + Number(relatorio.total_fiado_debito) + Number(relatorio.total_fiado_credito) > 0 && (
+            <div style={{ padding: '12px 0', borderBottom: '1px dashed #aaa', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <strong>FIADO RECEBIDO (FORA DA GAVETA)</strong>
+              {[
+                ['PIX', relatorio.total_fiado_pix],
+                ['Cartão de Débito', relatorio.total_fiado_debito],
+                ['Cartão de Crédito', relatorio.total_fiado_credito],
+              ].map(([nome, valor]) => (
+                <div key={nome} style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span>{nome}:</span>
+                  <strong>{moeda.format(Number(valor))}</strong>
+                </div>
+              ))}
+            </div>
+          )}
+
           <div style={{ paddingTop: '28px', textAlign: 'center', fontSize: '0.8rem', display: 'flex', flexDirection: 'column', gap: '20px' }}>
             <div>____________________________________________<br />Assinatura do Operador</div>
             <div>____________________________________________<br />Assinatura do Gerente</div>

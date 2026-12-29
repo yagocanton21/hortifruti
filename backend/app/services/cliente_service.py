@@ -145,7 +145,8 @@ def receber_pagamento_fiado(
         )
 
     em_dinheiro = dados.forma_pagamento == "DINHEIRO"
-    if em_dinheiro and not caixa_service.obter_turno_aberto(db):
+    turno = caixa_service.obter_turno_aberto(db)
+    if em_dinheiro and not turno:
         raise ValueError("Abra o caixa para receber em dinheiro.")
 
     novo_saldo = arredondar(cliente.saldo_devedor - valor_pago)
@@ -159,6 +160,8 @@ def receber_pagamento_fiado(
         saldo_anterior=cliente.saldo_devedor,
         saldo_posterior=novo_saldo,
         observacao=f"[{forma}] {observacao}"[:255],
+        forma_pagamento=dados.forma_pagamento,
+        turno_id=turno.id if turno else None,
     )
     cliente.saldo_devedor = novo_saldo
     db.add(registro)
@@ -175,6 +178,9 @@ def receber_pagamento_fiado(
             ),
             confirmar=False,
         )
+    elif turno:
+        db.flush()
+        caixa_service.recalcular_totais_turno(db, turno)
 
     db.commit()
     db.refresh(registro)

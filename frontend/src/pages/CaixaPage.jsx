@@ -32,7 +32,15 @@ export default function CaixaPage() {
   const [clientesFiado, setClientesFiado] = useState([])
 
   // Estado da Venda Atual
-  const [carrinho, setCarrinho] = useState([])
+  // O carrinho fica guardado para não se perder ao ir pesar ou recarregar a página.
+  const chaveCarrinho = `hortifruti_carrinho_${usuario?.id}`
+  const [carrinho, setCarrinho] = useState(() => {
+    try {
+      return JSON.parse(sessionStorage.getItem(chaveCarrinho)) ?? []
+    } catch {
+      return []
+    }
+  })
   const [codigoInput, setCodigoInput] = useState('')
   const [quantidade, setQuantidade] = useState(1)
   const [mensagem, setMensagem] = useState({ tipo: '', texto: '' })
@@ -52,6 +60,10 @@ export default function CaixaPage() {
   const [vendaConcluida, setVendaConcluida] = useState(null)
 
   const inputCodigoRef = useRef(null)
+
+  useEffect(() => {
+    sessionStorage.setItem(chaveCarrinho, JSON.stringify(carrinho))
+  }, [chaveCarrinho, carrinho])
 
   // Carrega status do caixa
   const carregarStatusCaixa = useCallback(async () => {
@@ -295,6 +307,7 @@ export default function CaixaPage() {
       forma_pagamento: dados.formaPagamento,
       valor_pago: dados.valorPago,
       desconto: dados.desconto,
+      autorizacao: dados.autorizacao,
       cliente_id: dados.clienteId,
       itens: carrinho.map((item) => ({
         produto_id: item.produto_id,
@@ -484,6 +497,7 @@ export default function CaixaPage() {
 
       {modalPagamentoAberto && (
         <PagamentoModal
+          usuario={usuario}
           subtotal={subtotal}
           total={total}
           clientesFiado={clientesFiado}

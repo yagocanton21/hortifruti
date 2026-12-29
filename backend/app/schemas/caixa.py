@@ -54,6 +54,9 @@ class TurnoCaixaResponse(BaseModel):
     total_debito: Decimal
     total_credito: Decimal
     total_vendas: Decimal
+    total_fiado_pix: Decimal = Decimal("0.00")
+    total_fiado_debito: Decimal = Decimal("0.00")
+    total_fiado_credito: Decimal = Decimal("0.00")
 
     saldo_esperado_gaveta: Decimal
     saldo_informado_gaveta: Decimal | None = None

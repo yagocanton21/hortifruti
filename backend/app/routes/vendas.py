@@ -38,6 +38,9 @@ def criar_venda(
     except venda_service.PrecoDesatualizado as error:
         db.rollback()
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+    except venda_service.DescontoNaoAutorizado as error:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(error)) from error
     except ValueError as error:
         db.rollback()
         raise HTTPException(
