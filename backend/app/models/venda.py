@@ -47,6 +47,10 @@ class Venda(Base):
     motivo_cancelamento: Mapped[str | None] = mapped_column(String(255), nullable=True)
     usuario_cancelamento_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"), nullable=True)
 
+    desconto_autorizado_por_id: Mapped[int | None] = mapped_column(
+        ForeignKey("usuarios.id"), nullable=True
+    )
+
     criado_em: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

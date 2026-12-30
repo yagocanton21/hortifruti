@@ -29,11 +29,6 @@ function LoginPage() {
     }
   }
 
-  function preencherRapido(user, pass) {
-    setUsername(user)
-    setSenha(pass)
-  }
-
   return (
     <div className="login-screen">
       <div className="login-container">
@@ -82,26 +77,6 @@ function LoginPage() {
             {carregando ? 'Entrando...' : 'Entrar no Sistema'}
           </button>
         </form>
-
-        <div className="login-quick-access">
-          <span className="quick-access-label">Acesso rápido para testes:</span>
-          <div className="quick-access-buttons">
-            <button
-              type="button"
-              className="button secondary sm"
-              onClick={() => preencherRapido('admin', 'admin')}
-            >
-              👑 Gerente (admin)
-            </button>
-            <button
-              type="button"
-              className="button secondary sm"
-              onClick={() => preencherRapido('caixa', '123')}
-            >
-              🛒 Operador (caixa)
-            </button>
-          </div>
-        </div>
       </div>
     </div>
   )

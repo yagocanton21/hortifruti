@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.database.database import get_db
 from app.models.usuario import Usuario
-from app.routes.auth import obter_usuario_logado
+from app.routes.auth import exigir_gerente, obter_usuario_logado
 from app.schemas.cliente import (
     ClienteCreate,
     ClienteResponse,
@@ -15,9 +15,14 @@ from app.schemas.cliente import (
 )
 from app.services import cliente_service
 
-router = APIRouter(prefix="/api/clientes", tags=["clientes"])
+router = APIRouter(
+    prefix="/api/clientes",
+    tags=["clientes"],
+    dependencies=[Depends(obter_usuario_logado)],
+)
 DbSession = Annotated[Session, Depends(get_db)]
 UsuarioAtual = Annotated[Usuario, Depends(obter_usuario_logado)]
+GerenteAtual = Annotated[Usuario, Depends(exigir_gerente)]
 
 
 @router.get("", response_model=list[ClienteResponse])
@@ -33,7 +38,7 @@ def listar_clientes(
 def criar_cliente(
     dados: ClienteCreate,
     db: DbSession,
-    _: UsuarioAtual,
+    _: GerenteAtual,
 ) -> ClienteResponse:
     cliente = cliente_service.criar_cliente(db, dados)
     return ClienteResponse.model_validate(cliente)
@@ -55,7 +60,7 @@ def atualizar_cliente(
     cliente_id: int,
     dados: ClienteUpdate,
     db: DbSession,
-    _: UsuarioAtual,
+    _: GerenteAtual,
 ) -> ClienteResponse:
     cliente = cliente_service.atualizar_cliente(db, cliente_id, dados)
     if not cliente:
@@ -66,7 +71,11 @@ def atualizar_cliente(
     return ClienteResponse.model_validate(cliente)
 
 
-@router.get("/{cliente_id}/extrato", response_model=list[RegistroFiadoResponse])
+@router.get(
+    "/{cliente_id}/extrato",
+    response_model=list[RegistroFiadoResponse],
+    dependencies=[Depends(exigir_gerente)],
+)
 def obter_extrato_cliente(
     cliente_id: int,
     db: DbSession,
@@ -84,9 +93,10 @@ def receber_pagamento_fiado(
 ) -> RegistroFiadoResponse:
     try:
         reg = cliente_service.receber_pagamento_fiado(db, cliente_id, usuario.id, dados)
-        return RegistroFiadoResponse.model_validate(reg)
     except ValueError as error:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(error),
         ) from error
+    # Fora do try: falha ao montar a resposta já é depois da gravação, não é recusa.
+    return RegistroFiadoResponse.model_validate(reg)

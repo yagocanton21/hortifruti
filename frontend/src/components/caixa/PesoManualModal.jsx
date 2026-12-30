@@ -9,7 +9,8 @@ export default function PesoManualModal({ produto, onConfirmar, onClose }) {
   function handleSubmit(e) {
     e.preventDefault()
     setErro('')
-    const p = parseFloat(pesoManual.toString().replace(',', '.'))
+    // A balança e o banco trabalham com 3 casas (gramas).
+    const p = Math.round(parseFloat(pesoManual.toString().replace(',', '.')) * 1000) / 1000
     if (isNaN(p) || p <= 0) {
       setErro('Informe um peso válido maior que zero (ex: 0,850 ou 1.250).')
       return

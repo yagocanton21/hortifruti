@@ -50,6 +50,8 @@ class RegistroFiado(Base):
     saldo_posterior: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     venda_id: Mapped[int | None] = mapped_column(ForeignKey("vendas.id"), nullable=True)
     observacao: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    forma_pagamento: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    turno_id: Mapped[int | None] = mapped_column(ForeignKey("turnos_caixa.id"), nullable=True)
     criado_em: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

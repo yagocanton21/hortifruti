@@ -14,7 +14,7 @@ def test_status_caixa_inicialmente_fechado_ou_aberto(client):
     assert "aberto" in dados
 
 
-def test_ciclo_completo_de_caixa(client):
+def test_ciclo_completo_de_caixa(client, item):
     token = obter_token_admin(client)
     headers = {"Authorization": f"Bearer {token}"}
 
@@ -45,7 +45,7 @@ def test_ciclo_completo_de_caixa(client):
         headers=headers,
     )
     assert res_duplicado.status_code == 400
-    assert "Já existe um caixa aberto" in res_duplicado.json()["detail"]
+    assert "Você já tem um caixa aberto" in res_duplicado.json()["detail"]
 
     # 4. Realizar uma venda em dinheiro de R$ 25,00
     res_venda = client.post(
@@ -55,13 +55,7 @@ def test_ciclo_completo_de_caixa(client):
             "valor_pago": "30.00",
             "desconto": "0.00",
             "itens": [
-                {
-                    "codigo_interno": "TEST_CX",
-                    "nome": "Produto Teste Caixa",
-                    "unidade_venda": "UN",
-                    "quantidade_ou_peso": "1.000",
-                    "preco_unitario": "25.00",
-                }
+                item("TEST_CX", "25.00", "1.000", "UN")
             ],
         },
         headers=headers,

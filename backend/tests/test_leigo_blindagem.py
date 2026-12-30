@@ -60,7 +60,7 @@ def test_leigo_tenta_venda_sem_itens(client):
     assert res.status_code == 422
 
 
-def test_leigo_tenta_venda_com_valor_insuficiente(client):
+def test_leigo_tenta_venda_com_valor_insuficiente(client, item):
     res = client.post(
         "/api/vendas",
         json={
@@ -68,13 +68,7 @@ def test_leigo_tenta_venda_com_valor_insuficiente(client):
             "valor_pago": "5.00",
             "desconto": "0.00",
             "itens": [
-                {
-                    "codigo_interno": "2003",
-                    "nome": "Abacaxi",
-                    "unidade_venda": "UN",
-                    "quantidade_ou_peso": "1.000",
-                    "preco_unitario": "10.00",
-                }
+                item("2003", "10.00", "1.000", "UN")
             ],
         },
     )
@@ -82,7 +76,7 @@ def test_leigo_tenta_venda_com_valor_insuficiente(client):
     assert "menor que o total" in res.json()["detail"]
 
 
-def test_leigo_tenta_venda_com_desconto_negativo(client):
+def test_leigo_tenta_venda_com_desconto_negativo(client, item):
     res = client.post(
         "/api/vendas",
         json={
@@ -90,13 +84,7 @@ def test_leigo_tenta_venda_com_desconto_negativo(client):
             "valor_pago": "10.00",
             "desconto": "-5.00",
             "itens": [
-                {
-                    "codigo_interno": "2003",
-                    "nome": "Abacaxi",
-                    "unidade_venda": "UN",
-                    "quantidade_ou_peso": "1.000",
-                    "preco_unitario": "10.00",
-                }
+                item("2003", "10.00", "1.000", "UN")
             ],
         },
     )
@@ -121,7 +109,7 @@ def test_leigo_operador_tenta_acessar_funcao_de_gerente(client):
     assert res_me.json()["perfil"] == "OPERADOR"
 
 
-def test_leigo_tenta_desconto_maior_que_subtotal(client):
+def test_leigo_tenta_desconto_maior_que_subtotal(client, item):
     res = client.post(
         "/api/vendas",
         json={
@@ -129,13 +117,7 @@ def test_leigo_tenta_desconto_maior_que_subtotal(client):
             "valor_pago": "50.00",
             "desconto": "25.00",
             "itens": [
-                {
-                    "codigo_interno": "2003",
-                    "nome": "Abacaxi",
-                    "unidade_venda": "UN",
-                    "quantidade_ou_peso": "1.000",
-                    "preco_unitario": "10.00",
-                }
+                item("2003", "10.00", "1.000", "UN")
             ],
         },
     )
@@ -143,7 +125,7 @@ def test_leigo_tenta_desconto_maior_que_subtotal(client):
     assert "maior que o subtotal" in res.json()["detail"]
 
 
-def test_leigo_tenta_venda_com_quantidade_zero_ou_negativa(client):
+def test_leigo_tenta_venda_com_quantidade_zero_ou_negativa(client, item):
     res_zero = client.post(
         "/api/vendas",
         json={
@@ -151,13 +133,7 @@ def test_leigo_tenta_venda_com_quantidade_zero_ou_negativa(client):
             "valor_pago": "10.00",
             "desconto": "0.00",
             "itens": [
-                {
-                    "codigo_interno": "2003",
-                    "nome": "Abacaxi",
-                    "unidade_venda": "UN",
-                    "quantidade_ou_peso": "0.000",
-                    "preco_unitario": "10.00",
-                }
+                item("2003", "10.00", "0.000", "UN")
             ],
         },
     )
@@ -170,20 +146,14 @@ def test_leigo_tenta_venda_com_quantidade_zero_ou_negativa(client):
             "valor_pago": "10.00",
             "desconto": "0.00",
             "itens": [
-                {
-                    "codigo_interno": "2003",
-                    "nome": "Abacaxi",
-                    "unidade_venda": "UN",
-                    "quantidade_ou_peso": "-3.500",
-                    "preco_unitario": "10.00",
-                }
+                item("2003", "10.00", "-3.500", "UN")
             ],
         },
     )
     assert res_neg.status_code == 422
 
 
-def test_leigo_tenta_forma_pagamento_inexistente(client):
+def test_leigo_tenta_forma_pagamento_inexistente(client, item):
     res = client.post(
         "/api/vendas",
         json={
@@ -191,13 +161,7 @@ def test_leigo_tenta_forma_pagamento_inexistente(client):
             "valor_pago": "10.00",
             "desconto": "0.00",
             "itens": [
-                {
-                    "codigo_interno": "2003",
-                    "nome": "Abacaxi",
-                    "unidade_venda": "UN",
-                    "quantidade_ou_peso": "1.000",
-                    "preco_unitario": "10.00",
-                }
+                item("2003", "10.00", "1.000", "UN")
             ],
         },
     )

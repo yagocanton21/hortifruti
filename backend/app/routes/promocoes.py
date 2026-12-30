@@ -9,7 +9,11 @@ from app.routes.auth import exigir_gerente, obter_usuario_logado
 from app.schemas.promocao import PromocaoCreate, PromocaoResponse, PromocaoUpdate
 from app.services import promocao_service
 
-router = APIRouter(prefix="/api/promocoes", tags=["promocoes"])
+router = APIRouter(
+    prefix="/api/promocoes",
+    tags=["promocoes"],
+    dependencies=[Depends(obter_usuario_logado)],
+)
 DbSession = Annotated[Session, Depends(get_db)]
 GerenteAtual = Annotated[Usuario, Depends(exigir_gerente)]
 
@@ -47,12 +51,13 @@ def criar_promocao(
 ) -> PromocaoResponse:
     try:
         promocao = promocao_service.criar_promocao(db, dados)
-        return serializar_promocao(promocao)
     except ValueError as error:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(error),
         ) from error
+    # Fora do try: falha ao montar a resposta já é depois da gravação, não é recusa.
+    return serializar_promocao(promocao)
 
 
 @router.patch("/{promocao_id}", response_model=PromocaoResponse)

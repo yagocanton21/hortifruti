@@ -5,6 +5,8 @@ from app.models.caixa import (
     TurnoCaixa,
 )
 from app.models.cliente import Cliente, RegistroFiado, TipoRegistroFiado
+from app.models.envio import Envio
+from app.models.etiqueta import Embalagem, Loja
 from app.models.estoque import MovimentacaoEstoque, TipoMovimentacaoEstoque
 from app.models.historico_preco import HistoricoPreco
 from app.models.pesagem import Pesagem, StatusPesagem
@@ -14,6 +16,9 @@ from app.models.usuario import PerfilUsuario, Usuario
 from app.models.venda import FormaPagamento, ItemVenda, StatusVenda, Venda
 
 __all__ = [
+    "Embalagem",
+    "Envio",
+    "Loja",
     "Cliente",
     "FormaPagamento",
     "HistoricoPreco",

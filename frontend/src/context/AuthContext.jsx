@@ -18,7 +18,9 @@ export function AuthProvider({ children }) {
       .then((dados) => {
         setUsuario(dados)
       })
-      .catch(() => {
+      .catch((erro) => {
+        // Só a recusa do servidor desloga; rede fora mantém o usuário já salvo.
+        if (erro.status !== 401 && erro.status !== 403) return
         clearAuth()
         setUsuario(null)
       })

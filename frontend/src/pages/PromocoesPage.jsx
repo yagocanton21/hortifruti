@@ -49,9 +49,9 @@ export default function PromocoesPage() {
     setAlterandoId(promo.id)
     setErro('')
     try {
-      const updated = await alternarStatusPromocao(promo.id)
-      setPromocoes((atuais) => atuais.map((p) => (p.id === updated.id ? updated : p)))
-      setMensagemSucesso(`Promoção "${promo.titulo || 'Promoção'}" ${updated.ativa ? 'ativada' : 'pausada'} com sucesso!`)
+      await alternarStatusPromocao(promo.id)
+      setMensagemSucesso(`Promoção "${promo.nome}" ${promo.ativa ? 'pausada' : 'ativada'} com sucesso!`)
+      await carregarLista()
     } catch (err) {
       setErro(err.message || 'Erro ao alterar status da promoção.')
     } finally {
@@ -74,7 +74,7 @@ export default function PromocoesPage() {
     if (filtroStatus === 'inativas' && p.ativa) return false
     if (!pesquisa.trim()) return true
     const q = pesquisa.toLowerCase()
-    const tituloMatch = p.titulo?.toLowerCase().includes(q)
+    const tituloMatch = p.nome.toLowerCase().includes(q)
     const prod = produtos.find((prod) => prod.id === p.produto_id)
     const prodMatch = prod?.nome.toLowerCase().includes(q)
     return tituloMatch || prodMatch
@@ -211,7 +211,7 @@ export default function PromocoesPage() {
                   return (
                     <tr key={promo.id}>
                       <td>
-                        <strong>{promo.titulo || 'Promoção'}</strong>
+                        <strong>{promo.nome}</strong>
                       </td>
                       <td>
                         <div>{prod ? prod.nome : `Produto #${promo.produto_id}`}</div>

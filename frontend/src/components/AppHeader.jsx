@@ -6,7 +6,7 @@ function AppHeader() {
 
   return (
     <header className="app-header">
-      <Link className="brand" to="/produtos" aria-label="Início do Hortifruti">
+      <Link className="brand" to="/" aria-label="Início do Hortifruti">
         <span className="brand-mark" aria-hidden="true">🌿</span>
         <span>
           <strong>Hortifruti</strong>

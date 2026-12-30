@@ -7,6 +7,7 @@ export default function UsuarioModal({ usuario, onClose, onSave }) {
   const [senha, setSenha] = useState('')
   const [perfil, setPerfil] = useState(usuario?.perfil || 'OPERADOR')
   const [ativo, setAtivo] = useState(usuario ? usuario.ativo : true)
+  const [descontoMax, setDescontoMax] = useState(String(Number(usuario?.desconto_maximo_percentual ?? 5)))
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState('')
 
@@ -24,6 +25,7 @@ export default function UsuarioModal({ usuario, onClose, onSave }) {
         nome: nome.trim(),
         perfil,
         ativo,
+        desconto_maximo_percentual: Number(descontoMax) || 0,
       }
       if (!isEditing) {
         payload.username = username.trim().toLowerCase()
@@ -97,12 +99,30 @@ export default function UsuarioModal({ usuario, onClose, onSave }) {
               <input
                 type="password"
                 required={!isEditing}
+                minLength={6}
                 value={senha}
                 onChange={(e) => setSenha(e.target.value)}
-                placeholder={isEditing ? '••••••••' : 'Digite uma senha segura'}
+                placeholder={isEditing ? '••••••••' : 'Mínimo de 6 caracteres'}
                 style={{ width: '100%', padding: '0.5rem', borderRadius: '6px', border: '1px solid #cbd5e1' }}
               />
             </div>
+
+            {perfil === 'OPERADOR' && (
+              <div>
+                <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '4px' }}>
+                  Desconto máximo sem gerente (%)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.5"
+                  value={descontoMax}
+                  onChange={(e) => setDescontoMax(e.target.value)}
+                  style={{ width: '100%', padding: '0.5rem', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+                />
+              </div>
+            )}
 
             <div style={{ display: 'grid', gridTemplateColumns: isEditing ? '1fr 1fr' : '1fr', gap: '1rem' }}>
               <div>

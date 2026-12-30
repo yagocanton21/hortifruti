@@ -121,3 +121,21 @@ class ProdutosPage(BaseModel):
     tamanho: int
     total: int
     total_paginas: int
+
+
+class AlteracaoPreco(BaseModel):
+    produto_id: int
+    # Preço que estava na tela: evita sobrescrever uma alteração feita por outra pessoa.
+    preco_anterior: Decimal = Field(ge=0, max_digits=12, decimal_places=2)
+    preco_novo: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+
+
+class PrecosEmLote(BaseModel):
+    itens: list[AlteracaoPreco] = Field(min_length=1, max_length=2000)
+
+    @model_validator(mode="after")
+    def validar_produtos_unicos(self) -> "PrecosEmLote":
+        ids = [item.produto_id for item in self.itens]
+        if len(ids) != len(set(ids)):
+            raise ValueError("há produto repetido na lista")
+        return self

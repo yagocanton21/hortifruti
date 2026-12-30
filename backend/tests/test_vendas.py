@@ -1,4 +1,4 @@
-def test_criar_e_listar_venda(client):
+def test_criar_e_listar_venda(client, caixa_aberto):
     produto = client.post(
         "/api/produtos",
         json={
@@ -51,19 +51,13 @@ def test_criar_e_listar_venda(client):
     assert len(lista.json()) >= 1
 
 
-def test_venda_valor_pago_insuficiente_retorna_422(client):
+def test_venda_valor_pago_insuficiente_retorna_422(client, item):
     venda_dados = {
         "forma_pagamento": "DINHEIRO",
         "valor_pago": "5.00",
         "desconto": "0.00",
         "itens": [
-            {
-                "codigo_interno": "0001",
-                "nome": "Produto Teste",
-                "unidade_venda": "UN",
-                "quantidade_ou_peso": "1.000",
-                "preco_unitario": "10.00",
-            }
+            item("0001", "10.00", "1.000", "UN")
         ],
     }
 

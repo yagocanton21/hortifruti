@@ -10,6 +10,7 @@ from app.routes import (
     caixa_router,
     clientes_router,
     estoque_router,
+    etiquetas_router,
     pesagens_router,
     produtos_router,
     promocoes_router,
@@ -45,6 +46,7 @@ app.include_router(auth_router)
 app.include_router(caixa_router)
 app.include_router(clientes_router)
 app.include_router(estoque_router)
+app.include_router(etiquetas_router)
 app.include_router(produtos_router)
 app.include_router(promocoes_router)
 app.include_router(pesagens_router)

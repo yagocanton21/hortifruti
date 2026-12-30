@@ -56,11 +56,11 @@ export default function ClientesPage() {
     carregarLista()
   }
 
-  async function handleConfirmarRecebimento(clienteId, valor, observacao) {
-    const res = await receberPagamentoFiado(clienteId, valor, observacao)
+  async function handleConfirmarRecebimento(clienteId, valor, observacao, formaPagamento, turnoId, chaveEnvio) {
+    const res = await receberPagamentoFiado(clienteId, valor, observacao, formaPagamento, turnoId, chaveEnvio)
     setMensagemSucesso(
       `Pagamento de ${moeda.format(valor)} registrado com sucesso! Novo saldo devedor: ${moeda.format(
-        res.novo_saldo_devedor
+        res.saldo_posterior
       )}`
     )
     carregarLista()
@@ -203,11 +203,11 @@ export default function ClientesPage() {
                     <tr key={c.id}>
                       <td>
                         <strong>{c.nome}</strong>
-                        {c.observacao && <div style={{ fontSize: '0.8rem', color: '#64748b' }}>{c.observacao}</div>}
+                        {c.endereco && <div style={{ fontSize: '0.8rem', color: '#64748b' }}>{c.endereco}</div>}
                       </td>
                       <td>
                         <div>{c.telefone || '—'}</div>
-                        {c.cpf && <div style={{ fontSize: '0.8rem', color: '#64748b' }}>CPF: {c.cpf}</div>}
+                        {c.cpf_cnpj && <div style={{ fontSize: '0.8rem', color: '#64748b' }}>CPF: {c.cpf_cnpj}</div>}
                       </td>
                       <td>{moeda.format(limiteCredito)}</td>
                       <td>

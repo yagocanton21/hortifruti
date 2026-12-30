@@ -1,10 +1,11 @@
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from enum import Enum
 
 from sqlalchemy import (
     CheckConstraint,
     Computed,
+    Date,
     DateTime,
     ForeignKey,
     Numeric,
@@ -47,6 +48,13 @@ class Pesagem(Base):
     peso_kg: Mapped[Decimal] = mapped_column(Numeric(7, 3))
     preco_kg: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     total: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    codigo_barras: Mapped[str | None] = mapped_column(String(13), nullable=True)
+    tara_kg: Mapped[Decimal] = mapped_column(Numeric(6, 3), default=Decimal("0"), server_default="0")
+    embalagem_nome: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    validade: Mapped[date | None] = mapped_column(Date, nullable=True)
+    lote: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    origem: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    conservacao: Mapped[str | None] = mapped_column(String(60), nullable=True)
     status: Mapped[StatusPesagem] = mapped_column(
         SqlEnum(StatusPesagem, name="status_pesagem_enum"),
         default=StatusPesagem.PENDENTE,

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { novaChave } from '../../services/api.js'
 import { pesoFmt } from '../../utils/formatters.js'
 
 export default function MovimentarEstoqueModal({ produtos, produtoInicial, onClose, onConfirm }) {
@@ -10,6 +11,7 @@ export default function MovimentarEstoqueModal({ produtos, produtoInicial, onClo
   const [motivo, setMotivo] = useState('')
   const [erro, setErro] = useState('')
   const [salvando, setSalvando] = useState(false)
+  const [chaveEnvio] = useState(novaChave)
 
   const prodSelecionado = produtos.find((p) => p.id === parseInt(produtoId, 10))
   const isKg = prodSelecionado?.unidade_venda === 'KG'
@@ -46,6 +48,7 @@ export default function MovimentarEstoqueModal({ produtos, produtoInicial, onClo
         tipo,
         quantidade: qtdNum,
         motivo: motivo.trim(),
+        chave_envio: chaveEnvio,
       })
       onClose()
     } catch (err) {
@@ -80,7 +83,7 @@ export default function MovimentarEstoqueModal({ produtos, produtoInicial, onClo
               >
                 {produtos.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.nome} (Atual: {isKg ? `${pesoFmt.format(p.estoque_atual)} kg` : `${Number(p.estoque_atual)} un`})
+                    {p.nome} (Atual: {p.unidade_venda === 'KG' ? `${pesoFmt.format(p.estoque_atual)} kg` : `${Number(p.estoque_atual)} un`})
                   </option>
                 ))}
               </select>
@@ -169,7 +172,7 @@ export default function MovimentarEstoqueModal({ produtos, produtoInicial, onClo
               <input
                 type="number"
                 step={isKg ? '0.001' : '1'}
-                min={tipo === 'AJUSTE' ? '0' : '0.001'}
+                min={tipo === 'AJUSTE' ? '0' : isKg ? '0.001' : '1'}
                 required
                 value={quantidade}
                 onChange={(e) => setQuantidade(e.target.value)}

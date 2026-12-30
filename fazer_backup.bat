@@ -6,17 +6,13 @@ echo         HORTIFRUTI - BACKUP DE SEGURANCA
 echo ===================================================
 echo.
 
+cd /d "%~dp0"
 if not exist "backups" mkdir backups
 
-for /f "tokens=2 delims==" %%I in ('wmic os get localdatetime /value 2^>nul') do set dt=%%I
-if defined dt (
-    set TIMESTAMP=%dt:~0,4%-%dt:~4,2%-%dt:~6,2%_%dt:~8,2%h%dt:~10,2%m
-) else (
-    set TIMESTAMP=%date:~6,4%-%date:~3,2%-%date:~0,2%
-)
+rem Data e hora pelo PowerShell (o wmic nao existe mais no Windows 11 atual).
+for /f %%I in ('powershell -NoProfile -Command "Get-Date -Format yyyy-MM-dd_HHmmss"') do set TIMESTAMP=%%I
 
 set ARQUIVO=backups\backup_hortifruti_%TIMESTAMP%.sql
-set ARQUIVO=%ARQUIVO: =0%
 
 echo Gerando copia de seguranca em: %ARQUIVO%...
 docker compose exec -T db pg_dump -U hortifruti hortifruti > "%ARQUIVO%"

@@ -16,15 +16,12 @@ if errorlevel 1 (
     exit /b 1
 )
 
-echo [1/3] Subindo serviços locais (Banco, API e Frente de Caixa)...
-docker compose up -d
+echo [1/2] Subindo serviços locais (Banco, API e Frente de Caixa)...
+echo       As migrações do banco são aplicadas automaticamente.
+docker compose up -d --build
 
 echo.
-echo [2/3] Aplicando migrações e atualizações...
-docker compose exec -T backend alembic upgrade head >nul 2>&1
-
-echo.
-echo [3/3] Abrindo o sistema no navegador...
+echo [2/2] Abrindo o sistema no navegador...
 timeout /t 3 /nobreak >nul
 start http://localhost:5173
 
@@ -35,14 +32,9 @@ echo ===================================================
 echo.
 echo  Acesse pelo navegador: http://localhost:5173
 echo.
-echo  CREDENCIAIS PADRÃO:
-echo   - GERENTE:
-echo       Usuário: admin
-echo       Senha:   admin
-echo.
-echo   - OPERADOR DE CAIXA:
-echo       Usuário: caixa
-echo       Senha:   123
+echo  PRIMEIRO ACESSO: usuário "admin".
+echo  A senha é a do arquivo .env (ADMIN_SENHA_INICIAL) ou,
+echo  se vazio, aparece em: docker compose logs backend
 echo.
 echo ===================================================
 echo  Pressione qualquer tecla para encerrar esta janela.

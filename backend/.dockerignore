@@ -11,3 +11,5 @@ htmlcov/
 Dockerfile*
 .dockerignore
 
+# Segredo gerado por instalação
+.jwt_secret

@@ -25,12 +25,17 @@ Acesse:
 
 ---
 
-## 🔑 Credenciais Padrão de Acesso
+## 🔑 Primeiro Acesso
 
-| Perfil | Usuário | Senha | Acesso e Visibilidade |
-| :--- | :--- | :--- | :--- |
-| **Gerente** | `admin` | `admin` | Painel gerencial completo, barra lateral, cadastro e reajuste de preços de produtos, histórico de preços, relatórios e acesso ao Caixa. |
-| **Operador de Caixa** | `caixa` | `123` | Direcionado imediatamente à **Frente de Caixa (PDV)**, em tela cheia e com **barra lateral gerencial 100% oculta**. |
+No primeiro uso é criado o gerente `admin`. A senha é a de `ADMIN_SENHA_INICIAL` no `.env`; se estiver vazia, uma senha aleatória aparece uma única vez no log:
+
+```bash
+docker compose logs backend
+```
+
+Operadores de caixa são cadastrados pelo gerente na tela de Usuários (ou defina `OPERADOR_SENHA_INICIAL` no `.env` para criar o usuário `caixa`).
+
+Instalações antigas que ainda usam `admin/admin` ou `caixa/123` devem trocar essas senhas; o backend registra um aviso no log enquanto elas existirem.
 
 ---
 
@@ -103,10 +108,11 @@ Acesse:
 
 ## 🧪 Testes Automatizados
 
-O backend conta com **44 testes automatizados** cobrindo todas as regras de negócio, autenticação, vendas, estoque, fiado, promoções, estornos, pesagens, fechamento de caixa e blindagem contra erros:
+Os testes precisam de um banco **vazio e separado** (nunca o banco da loja):
 
 ```bash
-docker compose exec -T backend pytest
+docker compose exec -T db createdb -U hortifruti hortifruti_test
+docker compose exec -T backend sh -c 'export DATABASE_URL="${DATABASE_URL}_test"; alembic upgrade head && pytest'
 ```
 
 ---
@@ -118,10 +124,16 @@ Basta dar dois cliques no arquivo:
 ```cmd
 fazer_backup.bat
 ```
-Ele gera automaticamente um arquivo `.sql` compactado na pasta `backups/` com a data e hora atual.
+Ele gera um arquivo `.sql` na pasta `backups/` com a data e hora atual.
 
 ### Restauração do Banco:
-```bash
-docker compose exec -T db psql -U hortifruti -d hortifruti < backups/backup_hortifruti_XXXX.sql
-```
+No Windows, dê dois cliques em `restaurar_backup.bat` e arraste o arquivo de backup para a janela. Ele pede confirmação e antes guarda uma cópia dos dados atuais.
 
+No Linux ou macOS:
+```bash
+docker compose stop backend
+docker compose exec -T db psql -U hortifruti -d hortifruti -v ON_ERROR_STOP=1 --single-transaction -q \
+  -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;" -f - < backups/backup_hortifruti_XXXX.sql
+docker compose start backend
+```
+A restauração é tudo ou nada: se der erro, os dados continuam como estavam. Confira antes se o arquivo termina com `PostgreSQL database dump complete`.

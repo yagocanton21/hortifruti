@@ -2,7 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.models.estoque import TipoMovimentacaoEstoque
 from app.models.produto import UnidadeVenda
@@ -11,8 +11,16 @@ from app.models.produto import UnidadeVenda
 class MovimentacaoEstoqueCreate(BaseModel):
     produto_id: int
     tipo: TipoMovimentacaoEstoque
-    quantidade: Decimal = Field(..., gt=0, description="Quantidade da movimentação")
+    quantidade: Decimal = Field(..., ge=0, description="Quantidade da movimentação")
     motivo: Optional[str] = Field(None, max_length=255)
+    chave_envio: Optional[str] = Field(None, min_length=8, max_length=64)
+
+    @model_validator(mode="after")
+    def validar_quantidade(self):
+        # Apenas o balanço (AJUSTE) pode informar estoque zero.
+        if self.quantidade == 0 and self.tipo != TipoMovimentacaoEstoque.AJUSTE:
+            raise ValueError("A quantidade deve ser maior que zero.")
+        return self
 
 
 class MovimentacaoEstoqueResponse(BaseModel):

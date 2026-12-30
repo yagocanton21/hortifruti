@@ -6,12 +6,14 @@ from app.models.venda import FormaPagamento, StatusVenda
 
 
 class ItemVendaCreate(BaseModel):
-    produto_id: int | None = None
-    codigo_interno: str
-    nome: str
-    unidade_venda: str
+    """Nome, código, unidade e preço são sempre lidos do cadastro pelo servidor."""
+
+    produto_id: int
     quantidade_ou_peso: Decimal = Field(gt=0, max_digits=12, decimal_places=3)
+    # Preço que a tela mostrou: se não bater com o atual, a venda é recusada.
     preco_unitario: Decimal = Field(ge=0, max_digits=12, decimal_places=2)
+    # Total impresso na etiqueta da balança (somente produtos por KG).
+    valor_etiqueta: Decimal | None = Field(default=None, gt=0, max_digits=12, decimal_places=2)
 
 
 class ItemVendaResponse(BaseModel):
@@ -27,12 +29,19 @@ class ItemVendaResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class AutorizacaoGerente(BaseModel):
+    username: str = Field(min_length=1, max_length=50)
+    senha: str = Field(min_length=1)
+
+
 class VendaCreate(BaseModel):
     forma_pagamento: FormaPagamento
     valor_pago: Decimal = Field(ge=0, max_digits=12, decimal_places=2)
     desconto: Decimal = Field(default=Decimal("0.00"), ge=0, max_digits=12, decimal_places=2)
     itens: list[ItemVendaCreate] = Field(min_length=1)
     cliente_id: int | None = None
+    autorizacao: AutorizacaoGerente | None = None
+    chave_envio: str | None = Field(default=None, min_length=8, max_length=64)
 
 
 class VendaCancelamentoCreate(BaseModel):

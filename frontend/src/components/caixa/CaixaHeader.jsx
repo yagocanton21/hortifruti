@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { moeda } from '../../utils/formatters.js'
 
 export default function CaixaHeader({
@@ -13,7 +14,7 @@ export default function CaixaHeader({
         <span className="pos-logo-icon">🌿</span>
         <div>
           <h1>HORTIFRUTI</h1>
-          <small>Frente de Caixa #01</small>
+          <small>Caixa de {usuario?.nome || 'Operador'}</small>
         </div>
       </div>
 
@@ -22,13 +23,11 @@ export default function CaixaHeader({
         <strong>{moeda.format(saldoGaveta || 0)}</strong>
       </div>
 
-      <div className="pos-shortcuts-bar">
-        <span className="shortcut-badge"><strong>F3</strong> Consultar</span>
-        <span className="shortcut-badge"><strong>F10</strong> Finalizar</span>
-        <span className="shortcut-badge"><strong>ESC</strong> Cancelar</span>
-      </div>
-
       <div className="pos-header-actions">
+        <Link className="button ghost sm" to="/pesagem" title="Pesar e etiquetar produtos">
+          ⚖️ Pesar
+        </Link>
+
         <button
           type="button"
           className="button ghost sm"

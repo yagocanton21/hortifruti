@@ -4,9 +4,9 @@ export default function ClienteModal({ cliente, onClose, onSave }) {
   const isEditing = Boolean(cliente)
   const [nome, setNome] = useState(cliente?.nome || '')
   const [telefone, setTelefone] = useState(cliente?.telefone || '')
-  const [cpf, setCpf] = useState(cliente?.cpf || '')
+  const [cpf, setCpf] = useState(cliente?.cpf_cnpj || '')
   const [limite, setLimite] = useState(cliente?.limite_credito != null ? String(cliente.limite_credito) : '300.00')
-  const [observacao, setObservacao] = useState(cliente?.observacao || '')
+  const [observacao, setObservacao] = useState(cliente?.endereco || '')
   const [ativo, setAtivo] = useState(cliente ? cliente.ativo : true)
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState('')
@@ -23,10 +23,10 @@ export default function ClienteModal({ cliente, onClose, onSave }) {
     try {
       await onSave({
         nome: nome.trim(),
-        telefone: telefone.trim() || null,
-        cpf: cpf.trim() || null,
+        telefone: telefone.trim(),
+        cpf_cnpj: cpf.trim(),
         limite_credito: parseFloat(limite) || 0,
-        observacao: observacao.trim() || null,
+        endereco: observacao.trim(),
         ativo,
       })
       onClose()

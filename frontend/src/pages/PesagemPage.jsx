@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import EtiquetaPesagem from '../components/EtiquetaPesagem.jsx'
-import { calcularPesagem, listarProdutos, registrarPesagem } from '../services/api.js'
+import {
+  calcularPesagem,
+  listarEmbalagens,
+  listarProdutos,
+  obterLoja,
+  registrarPesagem,
+} from '../services/api.js'
 
 const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 const pesoFormatado = new Intl.NumberFormat('pt-BR', {
@@ -13,6 +19,11 @@ function PesagemPage() {
   const [produtoId, setProdutoId] = useState('')
   const [peso, setPeso] = useState('')
   const [resultado, setResultado] = useState(null)
+  const [embalagens, setEmbalagens] = useState([])
+  const [loja, setLoja] = useState(null)
+  const [detalhes, setDetalhes] = useState({
+    embalagem_id: '', validade: '', lote: '', origem: '', conservacao: '',
+  })
   const [erro, setErro] = useState('')
   const [carregando, setCarregando] = useState(true)
   const [calculando, setCalculando] = useState(false)
@@ -21,6 +32,16 @@ function PesagemPage() {
 
   useEffect(() => {
     let ativo = true
+    Promise.all([listarEmbalagens(), obterLoja()])
+      .then(([listaEmbalagens, dadosLoja]) => {
+        if (ativo) {
+          setEmbalagens(listaEmbalagens)
+          setLoja(dadosLoja)
+        }
+      })
+      .catch((error) => {
+        if (ativo) setErro(error.message)
+      })
     listarProdutos({ ativo: 'true' })
       .then((dados) => {
         if (ativo) setProdutos(dados.filter((produto) => produto.unidade_venda === 'KG'))
@@ -39,13 +60,33 @@ function PesagemPage() {
     [produtoId, produtos],
   )
 
+  function montarDados() {
+    return {
+      produto_id: Number(produtoId),
+      peso_kg: peso.replace(',', '.'),
+      embalagem_id: detalhes.embalagem_id ? Number(detalhes.embalagem_id) : null,
+      validade: detalhes.validade || null,
+      lote: detalhes.lote || null,
+      origem: detalhes.origem || null,
+      conservacao: detalhes.conservacao || null,
+    }
+  }
+
+  function alterarDetalhe(campo) {
+    return (event) => {
+      setDetalhes((atual) => ({ ...atual, [campo]: event.target.value }))
+      setResultado(null)
+      setPesagemConfirmada(null)
+    }
+  }
+
   async function calcular(event) {
     event.preventDefault()
     setErro('')
     setCalculando(true)
     setPesagemConfirmada(null)
     try {
-      setResultado(await calcularPesagem(Number(produtoId), peso.replace(',', '.')))
+      setResultado(await calcularPesagem(montarDados()))
     } catch (error) {
       setResultado(null)
       setErro(error.message)
@@ -64,7 +105,7 @@ function PesagemPage() {
     setConfirmando(true)
     setErro('')
     try {
-      const confirmada = await registrarPesagem(resultado.produto_id, resultado.peso_kg)
+      const confirmada = await registrarPesagem(montarDados())
       setResultado(confirmada)
       setPesagemConfirmada(confirmada)
     } catch (error) {
@@ -103,12 +144,12 @@ function PesagemPage() {
           {produtoSelecionado && (
             <div className="selected-product">
               <div><span>Código</span><strong>{produtoSelecionado.codigo_interno}</strong></div>
-              <div><span>Preço/kg</span><strong>{moeda.format(Number(produtoSelecionado.preco_atual))}</strong></div>
+              <div><span>Preço/kg de tabela</span><strong>{moeda.format(Number(produtoSelecionado.preco_atual))}</strong></div>
             </div>
           )}
 
           <label>
-            <span>Peso em quilogramas</span>
+            <span>Peso na balança (kg)</span>
             <div className="weight-input">
               <input
                 value={peso}
@@ -121,6 +162,40 @@ function PesagemPage() {
               <span>kg</span>
             </div>
           </label>
+          <label>
+            <span>Embalagem (tara)</span>
+            <select value={detalhes.embalagem_id} onChange={alterarDetalhe('embalagem_id')}>
+              <option value="">Sem embalagem</option>
+              {embalagens.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.nome} — {Math.round(Number(e.tara_kg) * 1000)} g
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="form-grid">
+            <label>
+              <span>Validade (opcional)</span>
+              <input type="date" value={detalhes.validade} onChange={alterarDetalhe('validade')} />
+            </label>
+            <label>
+              <span>Lote (opcional)</span>
+              <input maxLength={20} value={detalhes.lote} onChange={alterarDetalhe('lote')} />
+            </label>
+            <label>
+              <span>Origem / produtor</span>
+              <input maxLength={60} value={detalhes.origem} onChange={alterarDetalhe('origem')} />
+            </label>
+            <label>
+              <span>Conservação</span>
+              <input
+                maxLength={60}
+                placeholder="Ex: Manter refrigerado"
+                value={detalhes.conservacao}
+                onChange={alterarDetalhe('conservacao')}
+              />
+            </label>
+          </div>
           <button className="button primary calculate-button" type="submit" disabled={calculando || !produtoId}>
             {calculando ? 'Calculando...' : 'Calcular total'}
           </button>
@@ -134,7 +209,10 @@ function PesagemPage() {
               <div className="result-product">{resultado.produto_nome}</div>
               <div className="result-total">{moeda.format(Number(resultado.total))}</div>
               <div className="calculation-line">
-                <span>{pesoFormatado.format(Number(resultado.peso_kg))} kg</span>
+                <span>
+                  {pesoFormatado.format(Number(resultado.peso_kg))} kg
+                  {Number(resultado.tara_kg) > 0 && ' líquido'}
+                </span>
                 <span>×</span>
                 <span>{moeda.format(Number(resultado.preco_kg))}/kg</span>
               </div>
@@ -159,7 +237,7 @@ function PesagemPage() {
           )}
         </section>
       </div>
-      {pesagemConfirmada && <EtiquetaPesagem pesagem={pesagemConfirmada} />}
+      {pesagemConfirmada && <EtiquetaPesagem pesagem={pesagemConfirmada} loja={loja} />}
     </main>
   )
 }

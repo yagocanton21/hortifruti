@@ -27,6 +27,7 @@ def test_auth_me_com_token(client):
 
 
 def test_auth_me_sem_token_retorna_401(client):
+    del client.headers["Authorization"]
     response = client.get("/api/auth/me")
     assert response.status_code == 401
 

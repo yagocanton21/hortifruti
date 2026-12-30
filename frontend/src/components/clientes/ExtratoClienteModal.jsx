@@ -12,7 +12,7 @@ export default function ExtratoClienteModal({ cliente, onClose }) {
     setCarregando(true)
     obterExtratoCliente(cliente.id)
       .then((data) => {
-        if (montado) setRegistros(data.registros || [])
+        if (montado) setRegistros(data)
       })
       .catch((err) => {
         if (montado) setErro(err.message || 'Erro ao carregar extrato.')

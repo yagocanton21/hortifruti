@@ -3,20 +3,28 @@ import { moeda } from '../../utils/formatters.js'
 
 export default function PagamentoModal({
   subtotal,
-  total,
+  total: totalSemDesconto,
   clientesFiado,
+  usuario,
   onClose,
   onConfirmarVenda,
 }) {
   const [formaPagamento, setFormaPagamento] = useState('DINHEIRO')
-  const [valorPago, setValorPago] = useState(total.toFixed(2))
+  const [valorDigitado, setValorPago] = useState(null) // null = acompanha o total
   const [desconto, setDesconto] = useState('0.00')
   const [clienteSelecionadoId, setClienteSelecionadoId] = useState('')
   const [erro, setErro] = useState('')
+  const [gerente, setGerente] = useState({ username: '', senha: '' })
   const [salvando, setSalvando] = useState(false)
   const inputValorPagoRef = useRef(null)
 
-  const descontoNum = Number(desconto) || 0
+  const descontoNum = Math.round((Number(desconto) || 0) * 100) / 100
+  const total = Math.max(0, Math.round((totalSemDesconto - descontoNum) * 100) / 100)
+  const valorPago = valorDigitado ?? total.toFixed(2)
+  // O servidor confere de novo; aqui só decide se mostra os campos de liberação.
+  const limiteDesconto = (totalSemDesconto * Number(usuario?.desconto_maximo_percentual ?? 5)) / 100
+  const precisaGerente =
+    usuario?.perfil !== 'GERENTE' && descontoNum > Math.round(limiteDesconto * 100) / 100
   const valorPagoNum = Number(valorPago) || 0
   const troco = Math.max(0, valorPagoNum - total)
 
@@ -45,12 +53,18 @@ export default function PagamentoModal({
       return
     }
 
+    if (precisaGerente && (!gerente.username.trim() || !gerente.senha)) {
+      setErro('Este desconto precisa da senha de um gerente.')
+      return
+    }
+
     setSalvando(true)
     try {
       await onConfirmarVenda({
         formaPagamento,
         valorPago: formaPagamento === 'FIADO' ? '0.00' : (formaPagamento === 'DINHEIRO' ? valorPagoNum.toFixed(2) : total.toFixed(2)),
         desconto: descontoNum.toFixed(2),
+        autorizacao: precisaGerente ? gerente : undefined,
         clienteId: formaPagamento === 'FIADO' ? parseInt(clienteSelecionadoId, 10) : undefined,
       })
     } catch (err) {
@@ -85,11 +99,7 @@ export default function PagamentoModal({
                 className={`payment-method-btn ${formaPagamento === metodo.id ? 'active' : ''}`}
                 onClick={() => {
                   setFormaPagamento(metodo.id)
-                  if (metodo.id === 'FIADO') {
-                    setValorPago('0.00')
-                  } else if (metodo.id !== 'DINHEIRO') {
-                    setValorPago(total.toFixed(2))
-                  }
+                  setValorPago(null)
                 }}
               >
                 {metodo.label}
@@ -166,6 +176,27 @@ export default function PagamentoModal({
               />
             </div>
 
+            {precisaGerente && (
+              <div className="discount-approval">
+                <span>Desconto acima do seu limite. Peça ao gerente:</span>
+                <input
+                  aria-label="Usuário do gerente"
+                  placeholder="Usuário do gerente"
+                  autoComplete="off"
+                  value={gerente.username}
+                  onChange={(e) => setGerente({ ...gerente, username: e.target.value })}
+                />
+                <input
+                  aria-label="Senha do gerente"
+                  type="password"
+                  placeholder="Senha do gerente"
+                  autoComplete="new-password"
+                  value={gerente.senha}
+                  onChange={(e) => setGerente({ ...gerente, senha: e.target.value })}
+                />
+              </div>
+            )}
+
             <div className="payment-row highlight">
               <span>VALOR A PAGAR:</span>
               <strong className="text-green">{moeda.format(total)}</strong>
@@ -200,7 +231,7 @@ export default function PagamentoModal({
           <button
             type="button"
             className="button primary lg"
-            disabled={salvando || (formaPagamento === 'DINHEIRO' && valorPagoNum < total) || (formaPagamento === 'FIADO' && !clienteSelecionadoId)}
+            disabled={salvando || (formaPagamento === 'DINHEIRO' && valorPagoNum < total) || (formaPagamento === 'FIADO' && (!clienteSelecionadoId || excede))}
             onClick={handleConfirmar}
           >
             {salvando ? 'Processando...' : 'Confirmar Venda (Enter)'}
