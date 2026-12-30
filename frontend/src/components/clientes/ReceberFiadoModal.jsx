@@ -1,13 +1,24 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { listarCaixasAbertos, novaChave } from '../../services/api.js'
 import { moeda } from '../../utils/formatters.js'
 
 export default function ReceberFiadoModal({ cliente, onClose, onConfirm }) {
   const divida = Number(cliente.saldo_devedor) // a API envia decimais como texto
   const [valor, setValor] = useState(divida.toFixed(2))
   const [formaPagamento, setFormaPagamento] = useState('DINHEIRO')
+  const [caixas, setCaixas] = useState([])
+  const [caixaEscolhido, setCaixaEscolhido] = useState('')
+
   const [observacao, setObservacao] = useState('Recebimento no caixa')
   const [salvando, setSalvando] = useState(false)
+  const [chaveEnvio] = useState(novaChave)
   const [erro, setErro] = useState('')
+
+  useEffect(() => {
+    listarCaixasAbertos()
+      .then(setCaixas)
+      .catch((e) => setErro(e.message))
+  }, [])
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -20,7 +31,7 @@ export default function ReceberFiadoModal({ cliente, onClose, onConfirm }) {
 
     setSalvando(true)
     try {
-      await onConfirm(cliente.id, val, observacao.trim() || undefined, formaPagamento)
+      await onConfirm(cliente.id, val, observacao.trim() || undefined, formaPagamento, caixaEscolhido ? Number(caixaEscolhido) : null, chaveEnvio)
       onClose()
     } catch (err) {
       setErro(err.message || 'Erro ao registrar pagamento.')
@@ -104,6 +115,26 @@ export default function ReceberFiadoModal({ cliente, onClose, onConfirm }) {
                 <option value="CARTAO_CREDITO">Cartão de Crédito</option>
               </select>
             </div>
+
+            {formaPagamento === 'DINHEIRO' && caixas.length > 1 && (
+              <div>
+                <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '4px' }}>
+                  Em qual caixa o dinheiro entrou? *
+                </label>
+                <select
+                  required
+                  aria-label="Caixa que recebeu"
+                  value={caixaEscolhido}
+                  onChange={(e) => setCaixaEscolhido(e.target.value)}
+                  style={{ width: '100%', padding: '0.5rem', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+                >
+                  <option value="">-- Escolha --</option>
+                  {caixas.map((c) => (
+                    <option key={c.id} value={c.id}>{c.operador_nome}</option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             <div>
               <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '4px' }}>

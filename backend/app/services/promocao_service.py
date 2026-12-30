@@ -58,9 +58,10 @@ def atualizar_promocao(db: Session, promocao_id: int, dados: PromocaoUpdate) -> 
         promocao.nome = dados.nome.strip()
     if dados.preco_promocional is not None:
         promocao.preco_promocional = arredondar(dados.preco_promocional)
-    if dados.data_inicio is not None:
+    # Data enviada como nula apaga o limite; data não enviada fica como está.
+    if "data_inicio" in dados.model_fields_set:
         promocao.data_inicio = dados.data_inicio
-    if dados.data_fim is not None:
+    if "data_fim" in dados.model_fields_set:
         promocao.data_fim = dados.data_fim
     if dados.ativa is not None:
         promocao.ativa = dados.ativa

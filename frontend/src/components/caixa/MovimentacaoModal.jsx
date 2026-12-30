@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { novaChave } from '../../services/api.js'
 
 export default function MovimentacaoModal({ onClose, onConfirmar }) {
   const [tipoMov, setTipoMov] = useState('SANGRIA')
@@ -6,6 +7,7 @@ export default function MovimentacaoModal({ onClose, onConfirmar }) {
   const [motivoMov, setMotivoMov] = useState('')
   const [erroMov, setErroMov] = useState('')
   const [processando, setProcessando] = useState(false)
+  const [chaveEnvio] = useState(novaChave)
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -22,7 +24,7 @@ export default function MovimentacaoModal({ onClose, onConfirmar }) {
 
     setProcessando(true)
     try {
-      await onConfirmar(tipoMov, val, motivoMov.trim())
+      await onConfirmar(tipoMov, val, motivoMov.trim(), chaveEnvio)
       onClose()
     } catch (err) {
       setErroMov(err.message || 'Erro ao registrar movimentação.')

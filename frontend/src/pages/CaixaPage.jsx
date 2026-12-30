@@ -17,6 +17,7 @@ import {
   listarClientes,
   listarProdutos,
   listarPromocoes,
+  novaChave,
   obterStatusCaixa,
   registrarMovimentacaoCaixa,
   registrarVenda,
@@ -63,6 +64,8 @@ export default function CaixaPage() {
 
   useEffect(() => {
     sessionStorage.setItem(chaveCarrinho, JSON.stringify(carrinho))
+    // Carrinho vazio encerra a venda: a próxima ganha outra chave.
+    if (carrinho.length === 0) sessionStorage.removeItem(`${chaveCarrinho}_envio`)
   }, [chaveCarrinho, carrinho])
 
   // Carrega status do caixa
@@ -302,8 +305,17 @@ export default function CaixaPage() {
     }
   }
 
+  // Fica guardada junto do carrinho: vale mesmo se a página for recarregada antes de reenviar.
+  function chaveDaVenda() {
+    const nome = `${chaveCarrinho}_envio`
+    const chave = sessionStorage.getItem(nome) ?? novaChave()
+    sessionStorage.setItem(nome, chave)
+    return chave
+  }
+
   async function handleConfirmarVenda(dados) {
     const payload = {
+      chave_envio: chaveDaVenda(),
       forma_pagamento: dados.formaPagamento,
       valor_pago: dados.valorPago,
       desconto: dados.desconto,
@@ -321,7 +333,16 @@ export default function CaixaPage() {
     try {
       res = await registrarVenda(payload)
     } catch (err) {
-      if (err.status !== 409) throw err
+      if (!err.status) throw err // sem resposta: avisa já, sem outra consulta
+      if (err.status !== 409) {
+        // O gerente pode ter fechado este caixa enquanto a venda estava na tela.
+        const status = await obterStatusCaixa().catch(() => null)
+        if (!status || status.aberto) throw err
+        setModalPagamentoAberto(false)
+        setCaixaStatus(status)
+        window.alert('Seu caixa foi fechado. Os itens continuam no carrinho: abra o caixa para concluir a venda.')
+        return
+      }
       await atualizarPrecosDoCarrinho()
       setModalPagamentoAberto(false)
       setMensagem({ tipo: 'aviso', texto: `${err.message} O carrinho foi atualizado.` })
@@ -359,8 +380,8 @@ export default function CaixaPage() {
     setMensagem({ tipo: 'sucesso', texto: 'Caixa aberto com sucesso!' })
   }
 
-  async function handleRegistrarMov(tipo, valor, motivo) {
-    await registrarMovimentacaoCaixa(tipo, valor, motivo)
+  async function handleRegistrarMov(tipo, valor, motivo, chaveEnvio) {
+    await registrarMovimentacaoCaixa(tipo, valor, motivo, chaveEnvio)
     await carregarStatusCaixa()
     setMensagem({ tipo: 'sucesso', texto: `${tipo === 'SANGRIA' ? 'Sangria' : 'Suprimento'} registrado!` })
   }
@@ -376,6 +397,20 @@ export default function CaixaPage() {
     return (
       <div className="pos-screen" style={{ display: 'grid', placeItems: 'center', height: '100vh' }}>
         <p style={{ color: '#fff', fontSize: '1.2rem' }}>Carregando dados do caixa...</p>
+      </div>
+    )
+  }
+
+  // Sem resposta do servidor não se sabe se o caixa está aberto: não oferece abrir.
+  if (!caixaStatus && !relatorioFechamento) {
+    return (
+      <div className="pos-screen" style={{ display: 'grid', placeItems: 'center', height: '100vh' }}>
+        <div style={{ textAlign: 'center', color: '#fff' }}>
+          <p style={{ fontSize: '1.2rem' }}>Sem conexão com o servidor.</p>
+          <button type="button" className="button primary" onClick={() => window.location.reload()}>
+            Tentar de novo
+          </button>
+        </div>
       </div>
     )
   }

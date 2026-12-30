@@ -14,7 +14,7 @@ export default function CaixaHeader({
         <span className="pos-logo-icon">🌿</span>
         <div>
           <h1>HORTIFRUTI</h1>
-          <small>Frente de Caixa #01</small>
+          <small>Caixa de {usuario?.nome || 'Operador'}</small>
         </div>
       </div>
 

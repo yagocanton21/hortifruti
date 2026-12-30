@@ -45,7 +45,7 @@ def test_ciclo_completo_de_caixa(client, item):
         headers=headers,
     )
     assert res_duplicado.status_code == 400
-    assert "Já existe um caixa aberto" in res_duplicado.json()["detail"]
+    assert "Você já tem um caixa aberto" in res_duplicado.json()["detail"]
 
     # 4. Realizar uma venda em dinheiro de R$ 25,00
     res_venda = client.post(

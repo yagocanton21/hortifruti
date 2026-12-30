@@ -26,8 +26,8 @@ UsuarioAtual = Annotated[Usuario, Depends(obter_usuario_logado)]
 
 
 @router.get("/status", response_model=StatusCaixaResponse)
-def status_caixa(db: DbSession) -> StatusCaixaResponse:
-    info = caixa_service.obter_status_caixa(db)
+def status_caixa(db: DbSession, usuario: UsuarioAtual) -> StatusCaixaResponse:
+    info = caixa_service.obter_status_caixa(db, usuario.id)
     return StatusCaixaResponse.model_validate(info)
 
 
@@ -39,12 +39,13 @@ def abrir_caixa(
 ) -> TurnoCaixaResponse:
     try:
         turno = caixa_service.abrir_caixa(db, usuario.id, dados)
-        return TurnoCaixaResponse.model_validate(turno)
     except ValueError as error:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(error),
         ) from error
+    # Fora do try: falha ao montar a resposta já é depois da gravação, não é recusa.
+    return TurnoCaixaResponse.model_validate(turno)
 
 
 @router.post("/movimentacoes", response_model=MovimentacaoCaixaResponse, status_code=status.HTTP_201_CREATED)
@@ -55,12 +56,13 @@ def registrar_movimentacao(
 ) -> MovimentacaoCaixaResponse:
     try:
         mov = caixa_service.registrar_movimentacao(db, usuario.id, dados)
-        return MovimentacaoCaixaResponse.model_validate(mov)
     except ValueError as error:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(error),
         ) from error
+    # Fora do try: falha ao montar a resposta já é depois da gravação, não é recusa.
+    return MovimentacaoCaixaResponse.model_validate(mov)
 
 
 @router.post("/fechar", response_model=TurnoCaixaResponse)
@@ -71,12 +73,13 @@ def fechar_caixa(
 ) -> TurnoCaixaResponse:
     try:
         turno = caixa_service.fechar_caixa(db, usuario.id, dados)
-        return TurnoCaixaResponse.model_validate(turno)
     except ValueError as error:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(error),
         ) from error
+    # Fora do try: falha ao montar a resposta já é depois da gravação, não é recusa.
+    return TurnoCaixaResponse.model_validate(turno)
 
 
 @router.get(
@@ -91,4 +94,33 @@ def relatorio_turno(turno_id: int, db: DbSession) -> TurnoCaixaResponse:
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Turno de caixa não encontrado.",
         )
+    return TurnoCaixaResponse.model_validate(turno)
+
+
+@router.get(
+    "/abertos",
+    response_model=list[TurnoCaixaResponse],
+    dependencies=[Depends(exigir_gerente)],
+)
+def listar_caixas_abertos(db: DbSession) -> list[TurnoCaixaResponse]:
+    return [TurnoCaixaResponse.model_validate(t) for t in caixa_service.listar_abertos(db)]
+
+
+@router.post(
+    "/{turno_id}/fechar",
+    response_model=TurnoCaixaResponse,
+    dependencies=[Depends(exigir_gerente)],
+)
+def fechar_caixa_de_operador(
+    turno_id: int,
+    dados: FechamentoCaixaCreate,
+    db: DbSession,
+    usuario: UsuarioAtual,
+) -> TurnoCaixaResponse:
+    try:
+        turno = caixa_service.fechar_caixa(db, usuario.id, dados, turno_id=turno_id)
+    except ValueError as error:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(error)) from error
+    # Fora do try: falha ao montar a resposta já é depois da gravação, não é recusa.
     return TurnoCaixaResponse.model_validate(turno)

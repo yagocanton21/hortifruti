@@ -1,4 +1,4 @@
-def test_criar_e_listar_venda(client):
+def test_criar_e_listar_venda(client, caixa_aberto):
     produto = client.post(
         "/api/produtos",
         json={

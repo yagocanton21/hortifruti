@@ -124,10 +124,16 @@ Basta dar dois cliques no arquivo:
 ```cmd
 fazer_backup.bat
 ```
-Ele gera automaticamente um arquivo `.sql` compactado na pasta `backups/` com a data e hora atual.
+Ele gera um arquivo `.sql` na pasta `backups/` com a data e hora atual.
 
 ### Restauração do Banco:
-```bash
-docker compose exec -T db psql -U hortifruti -d hortifruti < backups/backup_hortifruti_XXXX.sql
-```
+No Windows, dê dois cliques em `restaurar_backup.bat` e arraste o arquivo de backup para a janela. Ele pede confirmação e antes guarda uma cópia dos dados atuais.
 
+No Linux ou macOS:
+```bash
+docker compose stop backend
+docker compose exec -T db psql -U hortifruti -d hortifruti -v ON_ERROR_STOP=1 --single-transaction -q \
+  -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;" -f - < backups/backup_hortifruti_XXXX.sql
+docker compose start backend
+```
+A restauração é tudo ou nada: se der erro, os dados continuam como estavam. Confira antes se o arquivo termina com `PostgreSQL database dump complete`.

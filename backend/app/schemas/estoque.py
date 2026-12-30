@@ -13,6 +13,7 @@ class MovimentacaoEstoqueCreate(BaseModel):
     tipo: TipoMovimentacaoEstoque
     quantidade: Decimal = Field(..., ge=0, description="Quantidade da movimentação")
     motivo: Optional[str] = Field(None, max_length=255)
+    chave_envio: Optional[str] = Field(None, min_length=8, max_length=64)
 
     @model_validator(mode="after")
     def validar_quantidade(self):

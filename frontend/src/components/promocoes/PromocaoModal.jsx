@@ -1,18 +1,25 @@
 import { useState } from 'react'
 import { moeda } from '../../utils/formatters.js'
 
+// O campo datetime-local trabalha no horário do computador, não em UTC.
+function paraCampoDataHora(valor) {
+  if (!valor) return ''
+  const data = new Date(valor)
+  return new Date(data.getTime() - data.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+}
+
 export default function PromocaoModal({ promocao, produtos, onClose, onSave }) {
   const isEditing = Boolean(promocao)
   const [produtoId, setProdutoId] = useState(
     promocao ? String(promocao.produto_id) : (produtos.length > 0 ? String(produtos[0].id) : '')
   )
-  const [titulo, setTitulo] = useState(promocao?.titulo || 'Oferta Especial')
+  const [titulo, setTitulo] = useState(promocao?.nome || 'Oferta Especial')
   const [preco, setPreco] = useState(promocao ? String(promocao.preco_promocional) : '')
   const [dataInicio, setDataInicio] = useState(
-    promocao?.data_inicio ? new Date(promocao.data_inicio).toISOString().slice(0, 16) : ''
+    paraCampoDataHora(promocao?.data_inicio)
   )
   const [dataFim, setDataFim] = useState(
-    promocao?.data_fim ? new Date(promocao.data_fim).toISOString().slice(0, 16) : ''
+    paraCampoDataHora(promocao?.data_fim)
   )
   const [ativa, setAtiva] = useState(promocao ? promocao.ativa : true)
   const [salvando, setSalvando] = useState(false)
@@ -37,7 +44,7 @@ export default function PromocaoModal({ promocao, produtos, onClose, onSave }) {
     try {
       await onSave({
         produto_id: parseInt(produtoId, 10),
-        titulo: titulo.trim() || 'Promoção',
+        nome: titulo.trim().length >= 2 ? titulo.trim() : 'Promoção',
         preco_promocional: val,
         data_inicio: dataInicio ? new Date(dataInicio).toISOString() : null,
         data_fim: dataFim ? new Date(dataFim).toISOString() : null,
@@ -127,7 +134,7 @@ export default function PromocaoModal({ promocao, produtos, onClose, onSave }) {
               />
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: '1rem' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '4px' }}>
                   Início da Promoção

@@ -80,9 +80,11 @@ def cancelar(pesagem_id: int, db: DbSession) -> PesagemResponse:
             detail="Pesagem não encontrada.",
         )
     try:
-        return PesagemResponse.model_validate(cancelar_pesagem(db, pesagem))
+        resultado = cancelar_pesagem(db, pesagem)
     except ValueError as error:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=str(error),
         ) from error
+    # Fora do try: falha ao montar a resposta já é depois da gravação, não é recusa.
+    return PesagemResponse.model_validate(resultado)

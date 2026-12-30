@@ -144,7 +144,7 @@ function PesagemPage() {
           {produtoSelecionado && (
             <div className="selected-product">
               <div><span>Código</span><strong>{produtoSelecionado.codigo_interno}</strong></div>
-              <div><span>Preço/kg</span><strong>{moeda.format(Number(produtoSelecionado.preco_atual))}</strong></div>
+              <div><span>Preço/kg de tabela</span><strong>{moeda.format(Number(produtoSelecionado.preco_atual))}</strong></div>
             </div>
           )}
 

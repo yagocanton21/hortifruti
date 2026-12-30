@@ -23,7 +23,13 @@ export function getStoredUser() {
   }
 }
 
-async function request(path, options = {}) {
+// Uma chave por operação: se o mesmo pedido chegar de novo, o servidor não grava outra vez.
+// (crypto.randomUUID não existe em http na rede local.)
+export function novaChave() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+async function request(path, { reenvioSeguro = false, ...options } = {}) {
   const headers = {
     'Content-Type': 'application/json',
     ...options.headers,
@@ -34,10 +40,17 @@ async function request(path, options = {}) {
     headers['Authorization'] = `Bearer ${token}`
   }
 
-  const response = await fetch(`${API_URL}${path}`, {
-    ...options,
-    headers,
-  })
+  let response
+  try {
+    // Sem limite, um Wi-Fi engasgado deixa a tela presa em "Processando...".
+    response = await fetch(`${API_URL}${path}`, { ...options, headers, signal: AbortSignal.timeout(15000) })
+  } catch {
+    throw new Error(
+      reenvioSeguro
+        ? 'Sem resposta do servidor. Confira a rede e confirme de novo: se já foi gravado, não repete.'
+        : 'Sem resposta do servidor. Confira a rede.',
+    )
+  }
 
   if (response.status === 401 && !path.includes('/auth/login')) {
     clearAuth()
@@ -50,6 +63,10 @@ async function request(path, options = {}) {
     let detalhe = data?.detail
     if (Array.isArray(detalhe)) {
       detalhe = detalhe.map((d) => `${d.loc?.at(-1)}: ${d.msg}`).join('; ')
+    }
+    // Falha interna pode ter acontecido depois de gravar: orienta a confirmar de novo.
+    if (response.status >= 500 && reenvioSeguro) {
+      detalhe = 'O servidor falhou. Confirme de novo: se já foi gravado, não repete.'
     }
     const erro = new Error(detalhe ?? 'Não foi possível concluir a operação.')
     erro.status = response.status
@@ -174,17 +191,19 @@ export function excluirEmbalagem(id) {
 // Vendas / Frente de Caixa
 export function registrarVenda(venda) {
   return request('/vendas', {
+    reenvioSeguro: true,
     method: 'POST',
     body: JSON.stringify(venda),
   })
 }
 
-export function listarVendas({ data_inicio = '', data_fim = '', forma_pagamento = '', limite = 100 } = {}) {
+export function listarVendas({ data_inicio = '', data_fim = '', forma_pagamento = '', limite = 100, codigo = '' } = {}) {
   const params = new URLSearchParams()
   if (data_inicio) params.set('data_inicio', data_inicio)
   if (data_fim) params.set('data_fim', data_fim)
   if (forma_pagamento) params.set('forma_pagamento', forma_pagamento)
   if (limite) params.set('limite', limite)
+  if (codigo.trim()) params.set('codigo', codigo.trim())
 
   const query = params.toString()
   return request(`/vendas${query ? `?${query}` : ''}`)
@@ -211,10 +230,11 @@ export function abrirCaixa(saldoInicial = 100.0) {
   })
 }
 
-export function registrarMovimentacaoCaixa(tipo, valor, motivo) {
+export function registrarMovimentacaoCaixa(tipo, valor, motivo, chaveEnvio) {
   return request('/caixa/movimentacoes', {
+    reenvioSeguro: true,
     method: 'POST',
-    body: JSON.stringify({ tipo, valor, motivo }),
+    body: JSON.stringify({ tipo, valor, motivo, chave_envio: chaveEnvio }),
   })
 }
 
@@ -225,6 +245,17 @@ export function fecharCaixa(saldoInformadoGaveta, observacoes = '') {
       saldo_informado_gaveta: saldoInformadoGaveta,
       observacoes: observacoes || null,
     }),
+  })
+}
+
+export function listarCaixasAbertos() {
+  return request('/caixa/abertos')
+}
+
+export function fecharCaixaDeOperador(turnoId, saldoInformadoGaveta, observacoes) {
+  return request(`/caixa/${turnoId}/fechar`, {
+    method: 'POST',
+    body: JSON.stringify({ saldo_informado_gaveta: saldoInformadoGaveta, observacoes }),
   })
 }
 
@@ -267,10 +298,11 @@ export function obterExtratoCliente(id) {
   return request(`/clientes/${id}/extrato`)
 }
 
-export function receberPagamentoFiado(clienteId, valor, observacao = '', formaPagamento = 'DINHEIRO') {
+export function receberPagamentoFiado(clienteId, valor, observacao = '', formaPagamento = 'DINHEIRO', turnoId = null, chaveEnvio) {
   return request(`/clientes/${clienteId}/pagamento`, {
+    reenvioSeguro: true,
     method: 'POST',
-    body: JSON.stringify({ valor, observacao, forma_pagamento: formaPagamento }),
+    body: JSON.stringify({ valor, observacao, forma_pagamento: formaPagamento, turno_id: turnoId, chave_envio: chaveEnvio }),
   })
 }
 
@@ -320,6 +352,7 @@ export function obterResumoEstoque() {
 
 export function registrarMovimentacaoEstoque(dados) {
   return request('/estoque/movimentacao', {
+    reenvioSeguro: true,
     method: 'POST',
     body: JSON.stringify(dados),
   })

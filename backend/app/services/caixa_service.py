@@ -11,6 +11,7 @@ from app.models.caixa import (
 )
 from app.models.cliente import RegistroFiado
 from app.models.venda import FormaPagamento, StatusVenda, Venda
+from app.services import envio_service
 from app.schemas.caixa import (
     AberturaCaixaCreate,
     FechamentoCaixaCreate,
@@ -24,13 +25,50 @@ def arredondar_moeda(valor: Decimal) -> Decimal:
     return valor.quantize(CASAS_DECIMAIS, rounding=ROUND_HALF_UP)
 
 
-def obter_turno_aberto(db: Session) -> TurnoCaixa | None:
+def obter_turno_aberto(db: Session, usuario_id: int) -> TurnoCaixa | None:
+    """Caixa aberto do usuário. A linha fica travada até o fim da transação."""
     return db.scalar(
         select(TurnoCaixa)
-        .where(TurnoCaixa.status == StatusTurnoCaixa.ABERTO)
-        .order_by(TurnoCaixa.id.desc())
-        .limit(1)
+        .where(
+            TurnoCaixa.status == StatusTurnoCaixa.ABERTO,
+            TurnoCaixa.usuario_abertura_id == usuario_id,
+        )
+        .with_for_update(key_share=True)
     )
+
+
+def listar_abertos(db: Session) -> list[TurnoCaixa]:
+    turnos = list(
+        db.scalars(
+            select(TurnoCaixa)
+            .where(TurnoCaixa.status == StatusTurnoCaixa.ABERTO)
+            .order_by(TurnoCaixa.id)
+            .with_for_update(key_share=True)
+        ).all()
+    )
+    for turno in turnos:
+        recalcular_totais_turno(db, turno)
+    db.commit()
+    return turnos
+
+
+def resolver_turno(db: Session, usuario_id: int, turno_id: int | None = None) -> TurnoCaixa | None:
+    """Em qual caixa entra ou sai o dinheiro de uma operação feita fora do PDV.
+
+    O caixa indicado; senão o do próprio usuário; senão o único aberto na loja.
+    Com vários abertos e nenhum indicado, devolve None.
+    """
+    abertos = select(TurnoCaixa).where(TurnoCaixa.status == StatusTurnoCaixa.ABERTO)
+    if turno_id is not None:
+        turno = db.scalar(abertos.where(TurnoCaixa.id == turno_id).with_for_update(key_share=True))
+        if not turno:
+            raise ValueError("O caixa escolhido não está aberto.")
+        return turno
+    proprio = obter_turno_aberto(db, usuario_id)
+    if proprio:
+        return proprio
+    turnos = list(db.scalars(abertos.limit(2).with_for_update(key_share=True)).all())
+    return turnos[0] if len(turnos) == 1 else None
 
 
 def recalcular_totais_turno(db: Session, turno: TurnoCaixa) -> None:
@@ -118,8 +156,8 @@ def recalcular_totais_turno(db: Session, turno: TurnoCaixa) -> None:
     )
 
 
-def obter_status_caixa(db: Session) -> dict:
-    turno = obter_turno_aberto(db)
+def obter_status_caixa(db: Session, usuario_id: int) -> dict:
+    turno = obter_turno_aberto(db, usuario_id)
     if not turno:
         return {
             "aberto": False,
@@ -147,9 +185,8 @@ def obter_status_caixa(db: Session) -> dict:
 
 
 def abrir_caixa(db: Session, usuario_id: int, dados: AberturaCaixaCreate) -> TurnoCaixa:
-    turno_existente = obter_turno_aberto(db)
-    if turno_existente:
-        raise ValueError("Já existe um caixa aberto no momento. Feche o turno atual antes de abrir outro.")
+    if obter_turno_aberto(db, usuario_id):
+        raise ValueError("Você já tem um caixa aberto. Feche-o antes de abrir outro.")
 
     saldo_inicial = arredondar_moeda(dados.saldo_inicial)
 
@@ -166,9 +203,16 @@ def abrir_caixa(db: Session, usuario_id: int, dados: AberturaCaixaCreate) -> Tur
 
 
 def registrar_movimentacao(
-    db: Session, usuario_id: int, dados: MovimentacaoCaixaCreate, confirmar: bool = True
+    db: Session,
+    usuario_id: int,
+    dados: MovimentacaoCaixaCreate,
+    confirmar: bool = True,
+    turno: TurnoCaixa | None = None,
 ) -> MovimentacaoCaixa:
-    turno = obter_turno_aberto(db)
+    if anterior := envio_service.ja_gravado(db, "caixa", usuario_id, dados):
+        return db.get(MovimentacaoCaixa, anterior)
+
+    turno = turno or obter_turno_aberto(db, usuario_id)
     if not turno:
         raise ValueError("Não há nenhum caixa aberto para registrar movimentação.")
 
@@ -194,15 +238,24 @@ def registrar_movimentacao(
     if not confirmar:
         db.flush()
         return movimentacao
+    envio_service.anotar(db, "caixa", usuario_id, dados, movimentacao.id)
     db.commit()
     db.refresh(movimentacao)
     return movimentacao
 
 
 def fechar_caixa(
-    db: Session, usuario_id: int, dados: FechamentoCaixaCreate
+    db: Session,
+    usuario_id: int,
+    dados: FechamentoCaixaCreate,
+    turno_id: int | None = None,
 ) -> TurnoCaixa:
-    turno = obter_turno_aberto(db)
+    """Fecha o próprio caixa ou, quando o gerente indica, o de outro operador."""
+    turno = (
+        resolver_turno(db, usuario_id, turno_id)
+        if turno_id is not None
+        else obter_turno_aberto(db, usuario_id)
+    )
     if not turno:
         raise ValueError("Não há nenhum caixa aberto para fechar.")
 

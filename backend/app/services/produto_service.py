@@ -1,6 +1,7 @@
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.database.travas import TRAVA_LINHA
 from app.models.historico_preco import HistoricoPreco
 from app.models.produto import Produto, UnidadeVenda
 from app.schemas.produto import PrecosEmLote, ProdutoCreate, ProdutoPatch, ProdutoUpdate
@@ -111,7 +112,7 @@ def alterar_precos_em_lote(db: Session, dados: PrecosEmLote) -> int:
     alterados = 0
     # Ordem fixa de bloqueio para duas gravações simultâneas não travarem entre si.
     for item in sorted(dados.itens, key=lambda i: i.produto_id):
-        produto = db.get(Produto, item.produto_id, with_for_update=True)
+        produto = db.get(Produto, item.produto_id, **TRAVA_LINHA)
         if not produto:
             raise ValueError("Um dos produtos não existe mais. Recarregue a lista.")
         if produto.preco_atual != item.preco_anterior:

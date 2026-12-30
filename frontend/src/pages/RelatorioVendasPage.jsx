@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import CaixasAbertos from '../components/relatorios/CaixasAbertos.jsx'
 import DetalhesVendaModal from '../components/relatorios/DetalhesVendaModal.jsx'
 import { cancelarVenda, listarVendas, obterResumoVendas } from '../services/api.js'
 import { moeda } from '../utils/formatters.js'
@@ -14,20 +15,24 @@ export default function RelatorioVendasPage() {
   const [dataInicio, setDataInicio] = useState('')
   const [dataFim, setDataFim] = useState('')
   const [formaPagamento, setFormaPagamento] = useState('')
+  const [codigo, setCodigo] = useState('')
 
   // Modal
   const [vendaSelecionada, setVendaSelecionada] = useState(null)
 
-  async function carregarDados() {
+  // limpar: os estados ainda têm o valor antigo no momento da chamada.
+  async function carregarDados(limpar = false) {
+    const [inicio, fim, forma, numero] = limpar === true ? ['', '', '', ''] : [dataInicio, dataFim, formaPagamento, codigo]
     setCarregando(true)
     setErro('')
     try {
       const [resumoData, vendasData] = await Promise.all([
-        obterResumoVendas({ data_inicio: dataInicio, data_fim: dataFim }),
+        obterResumoVendas({ data_inicio: inicio, data_fim: fim }),
         listarVendas({
-          data_inicio: dataInicio,
-          data_fim: dataFim,
-          forma_pagamento: formaPagamento,
+          data_inicio: inicio,
+          data_fim: fim,
+          forma_pagamento: forma,
+          codigo: numero,
           limite: 100,
         }),
       ])
@@ -59,7 +64,8 @@ export default function RelatorioVendasPage() {
     setDataInicio('')
     setDataFim('')
     setFormaPagamento('')
-    setTimeout(() => carregarDados(), 50)
+    setCodigo('')
+    carregarDados(true)
   }
 
   return (
@@ -71,7 +77,7 @@ export default function RelatorioVendasPage() {
           <p>Visão consolidada do faturamento, formas de pagamento, cancelamentos e fiados.</p>
         </div>
         <div className="heading-actions">
-          <button type="button" className="button secondary" onClick={carregarDados} title="Atualizar dados">
+          <button type="button" className="button secondary" onClick={() => carregarDados()} title="Atualizar dados">
             🔄 Atualizar
           </button>
         </div>
@@ -92,6 +98,8 @@ export default function RelatorioVendasPage() {
       )}
 
       {erro && <div className="alert error">{erro}</div>}
+
+      <CaixasAbertos />
 
       {/* Cards de KPIs */}
       <div className="kpi-grid">
@@ -188,6 +196,16 @@ export default function RelatorioVendasPage() {
       <div className="panel" style={{ marginBottom: '24px', padding: '18px 22px' }}>
         <form onSubmit={handleFiltrar} style={{ display: 'flex', flexWrap: 'wrap', gap: '14px', alignItems: 'flex-end' }}>
           <label style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.85rem', flex: '1 1 180px' }}>
+            <span style={{ fontWeight: 600, color: '#475569' }}>Número da venda:</span>
+            <input
+              value={codigo}
+              onChange={(e) => setCodigo(e.target.value)}
+              placeholder="Ex: 0042"
+              style={{ height: '42px', border: '1px solid #cfd8ce', borderRadius: '8px', padding: '0 10px' }}
+            />
+          </label>
+
+          <label style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.85rem', flex: '1 1 180px' }}>
             <span style={{ fontWeight: 600, color: '#475569' }}>Data Início:</span>
             <input
               type="date"
@@ -235,7 +253,7 @@ export default function RelatorioVendasPage() {
       {/* Tabela de Vendas */}
       <section className="panel">
         <h3 style={{ margin: '0 0 16px', color: '#1e293b', fontSize: '1.1rem', fontWeight: 700 }}>
-          Histórico de Vendas Recentes ({vendas.length})
+          Histórico de Vendas Recentes ({vendas.length}{vendas.length >= 100 ? ', só as mais novas' : ''})
         </h3>
 
         {carregando ? (

@@ -41,6 +41,7 @@ class VendaCreate(BaseModel):
     itens: list[ItemVendaCreate] = Field(min_length=1)
     cliente_id: int | None = None
     autorizacao: AutorizacaoGerente | None = None
+    chave_envio: str | None = Field(default=None, min_length=8, max_length=64)
 
 
 class VendaCancelamentoCreate(BaseModel):

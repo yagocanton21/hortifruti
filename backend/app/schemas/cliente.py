@@ -55,3 +55,5 @@ class PagamentoFiadoCreate(BaseModel):
     valor: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
     forma_pagamento: Literal["DINHEIRO", "PIX", "CARTAO_DEBITO", "CARTAO_CREDITO"] = "DINHEIRO"
     observacao: str | None = Field(default=None, max_length=255)
+    turno_id: int | None = None  # em qual caixa o dinheiro entrou
+    chave_envio: str | None = Field(default=None, min_length=8, max_length=64)

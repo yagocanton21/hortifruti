@@ -93,9 +93,10 @@ def receber_pagamento_fiado(
 ) -> RegistroFiadoResponse:
     try:
         reg = cliente_service.receber_pagamento_fiado(db, cliente_id, usuario.id, dados)
-        return RegistroFiadoResponse.model_validate(reg)
     except ValueError as error:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(error),
         ) from error
+    # Fora do try: falha ao montar a resposta já é depois da gravação, não é recusa.
+    return RegistroFiadoResponse.model_validate(reg)

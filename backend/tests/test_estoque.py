@@ -91,7 +91,8 @@ def test_movimentacao_entrada_e_perda(client: TestClient, auth_headers_gerente, 
 
 
 def test_baixa_automatica_na_venda_e_estorno(client: TestClient, auth_headers_gerente, produto_banana):
-    # Venda de 4.0 kg no PDV
+    # Venda de 4.0 kg no PDV (com o caixa deste gerente aberto)
+    client.post("/api/caixa/abrir", headers=auth_headers_gerente, json={"saldo_inicial": "100.00"})
     venda_payload = {
         "forma_pagamento": "DINHEIRO",
         "valor_pago": 50.00,

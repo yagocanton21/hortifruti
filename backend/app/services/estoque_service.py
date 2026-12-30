@@ -4,6 +4,7 @@ from typing import List, Optional
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.database.travas import TRAVA_LINHA
 from app.models.estoque import MovimentacaoEstoque, TipoMovimentacaoEstoque
 from app.models.produto import Produto, UnidadeVenda
 from app.schemas.estoque import (
@@ -12,6 +13,7 @@ from app.schemas.estoque import (
     MovimentacaoEstoqueCreate,
     ResumoEstoqueResponse,
 )
+from app.services import envio_service
 
 
 def registrar_movimentacao(
@@ -20,7 +22,10 @@ def registrar_movimentacao(
     usuario_id: Optional[int] = None,
     confirmar: bool = True,
 ) -> MovimentacaoEstoque:
-    produto = db.get(Produto, dados.produto_id, with_for_update=True)
+    if anterior := envio_service.ja_gravado(db, "estoque", usuario_id, dados):
+        return db.get(MovimentacaoEstoque, anterior)
+
+    produto = db.get(Produto, dados.produto_id, **TRAVA_LINHA)
     if not produto:
         raise ValueError("Produto não encontrado.")
 
@@ -55,6 +60,8 @@ def registrar_movimentacao(
     if not confirmar:
         db.flush()
         return movimentacao
+    db.flush()
+    envio_service.anotar(db, "estoque", usuario_id, dados, movimentacao.id)
     db.commit()
     db.refresh(movimentacao)
     return movimentacao

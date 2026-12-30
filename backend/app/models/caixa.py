@@ -54,6 +54,14 @@ class TurnoCaixa(Base):
     diferenca_gaveta: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
     observacoes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
+    usuario_abertura: Mapped["Usuario"] = relationship(
+        "Usuario", foreign_keys=[usuario_abertura_id]
+    )
+
+    @property
+    def operador_nome(self) -> str:
+        return self.usuario_abertura.nome
+
     movimentacoes: Mapped[list["MovimentacaoCaixa"]] = relationship(
         back_populates="turno",
         cascade="all, delete-orphan",

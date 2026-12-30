@@ -19,6 +19,7 @@ class MovimentacaoCaixaCreate(BaseModel):
     tipo: TipoMovimentacaoCaixa
     valor: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
     motivo: str = Field(min_length=3, max_length=255)
+    chave_envio: str | None = Field(default=None, min_length=8, max_length=64)
 
 
 class FechamentoCaixaCreate(BaseModel):
@@ -42,6 +43,7 @@ class TurnoCaixaResponse(BaseModel):
     id: int
     status: StatusTurnoCaixa
     usuario_abertura_id: int
+    operador_nome: str
     usuario_fechamento_id: int | None = None
     aberto_em: datetime
     fechado_em: datetime | None = None

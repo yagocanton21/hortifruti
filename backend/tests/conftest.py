@@ -53,6 +53,13 @@ def item(client):
     """Cadastra o produto (se preciso) e devolve um item de venda."""
 
     def criar(codigo, preco, quantidade="1.000", unidade="UN"):
+        # Vender exige caixa aberto: abre o do gerente e o do operador, se preciso.
+        for usuario, senha in (("admin", "admin"), ("caixa", "123")):
+            login = client.post("/api/auth/login", json={"username": usuario, "senha": senha})
+            if login.status_code == 200:
+                headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+                if not client.get("/api/caixa/status", headers=headers).json()["aberto"]:
+                    client.post("/api/caixa/abrir", json={"saldo_inicial": "100.00"}, headers=headers)
         achados = client.get("/api/produtos", params={"pesquisa": codigo}).json()
         produto = next((p for p in achados if p["codigo_interno"] == codigo), None)
         if not produto:
